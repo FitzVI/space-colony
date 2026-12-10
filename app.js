@@ -1,5 +1,9 @@
 const SAVE_KEY="frontierColonySave";
-const SAVE_VERSION=5;
+const SAVE_VERSION=6;
+const LANDER_POWER=6;
+const STARTING_ORE=18;
+const SECONDS_PER_DAY=24*60;
+const WORKSHOP_UPGRADE_MULTIPLIER=1.25;
 const LEGACY_KEYS=["colonySaveV3_11","colonySaveV3_10","colonySaveV3_9","colonySaveV3_8_1","colonySaveV3_8_fix","colonySaveV3_8","colonySaveV3_7","colonySaveV3_6","colonySaveV3_5"];
 const OFFLINE_CAP_SECONDS=60*60*8;
 const WORKERS_PER_BUILDING=2;
@@ -50,7 +54,7 @@ const RESOURCE_DETAILS={
   efficiency:"Production efficiency is based on morale and current power supply."
 };
 
-function defaultState(){return{version:SAVE_VERSION,day:1,progress:0,paused:false,speed:1,lastTick:Date.now(),colonists:[{name:"Ada",role:"Farmer"},{name:"Milo",role:"Miner"},{name:"June",role:"Scientist"},{name:"Tara",role:"Engineer"},{name:"Noah",role:"Farmer"},{name:"Vera",role:"Technician"}],food:25,water:22,ore:12,metal:0,parts:2,research:0,morale:65,farms:0,mines:0,workshops:0,smelters:0,labs:0,waterBuildings:0,recs:0,habs:0,warehouses:0,solars:0,modifiers:{farm:1,mine:1,workshop:1,smelter:1,lab:1,water:1,housingBonus:0},researchOwned:{},selectedDetail:{title:"Welcome",body:"This build adds storage limits, warehouses, solar arrays, and a power grid."},log:["Colony established."]};}
+function defaultState(){return{version:SAVE_VERSION,day:1,progress:0,paused:false,speed:1,lastTick:Date.now(),colonists:[{name:"Ada",role:"Farmer"},{name:"Milo",role:"Miner"},{name:"June",role:"Scientist"},{name:"Tara",role:"Engineer"},{name:"Noah",role:"Farmer"},{name:"Vera",role:"Technician"}],food:25,water:22,ore:STARTING_ORE,metal:1,parts:2,research:0,morale:65,farms:0,mines:0,workshops:0,smelters:0,labs:0,waterBuildings:0,recs:0,habs:0,warehouses:0,solars:0,modifiers:{farm:1,mine:1,workshop:1,smelter:1,lab:1,water:1,housingBonus:0},researchOwned:{},workshopLevel:0,selectedDetail:{title:"Welcome",body:"The lander supplies 6 power. Build a Farm, Mine, and Water Condenser to get production started."},log:["Colony established."]};}
 function safeParse(raw){try{return JSON.parse(raw)}catch{return null}}
 function normalizeColonists(colonists){if(!Array.isArray(colonists)) return [];return colonists.map((c,i)=>{let role=c&&typeof c.role==="string"?c.role:"Farmer";if(!ROLES.includes(role)) role="Farmer";return {name:(c&&c.name)?c.name:`Colonist-${i+1}`,role};});}
 function migrateSave(save){
@@ -58,11 +62,20 @@ function migrateSave(save){
   m.modifiers={...base.modifiers,...(save.modifiers||{})};
   m.researchOwned={...(save.researchOwned||{})};
   m.colonists=normalizeColonists(save.colonists||base.colonists);
-  if(typeof m.version!=="number")m.version=1;
+  if(typeof save.version!=="number")m.version=1;
   if(m.version<2){if(typeof m.waterBuildings!=="number")m.waterBuildings=0;if(!Array.isArray(m.log))m.log=["Save migrated to new version."];if(!m.selectedDetail)m.selectedDetail=base.selectedDetail;m.version=2}
   if(m.version<3){if(typeof m.metal!=="number")m.metal=0;if(typeof m.smelters!=="number")m.smelters=0;if(typeof m.modifiers.smelter!=="number")m.modifiers.smelter=1;m.version=3}
   if(m.version<4){const hasTech=m.colonists.some(c=>c.role==="Technician");if(!hasTech)m.colonists.push({name:"Tech-"+(m.day||1),role:"Technician"});m.version=4}
   if(m.version<5){if(typeof m.warehouses!=="number")m.warehouses=0;if(typeof m.solars!=="number")m.solars=0;m.version=5}
+  if (m.version < 6) {
+    if (m.mines === 0 && m.ore < BUILDINGS.mine.baseOre) {
+      m.ore = STARTING_ORE;
+      m.log = ["Lander supplies replenished to restart mining.", ...(Array.isArray(m.log) ? m.log : [])].slice(0, 30);
+    }
+    m.version = 6;
+  }
+  if (!Number.isSafeInteger(m.workshopLevel) || m.workshopLevel < 0) m.workshopLevel = 0;
+  if (!Number.isFinite(m.progress) || m.progress < 0 || m.progress >= 1) m.progress = 0;
   m.lastTick=Date.now(); return m;
 }
 function loadState(){const current=safeParse(localStorage.getItem(SAVE_KEY));if(current) return migrateSave(current);for(const key of LEGACY_KEYS){const legacy=safeParse(localStorage.getItem(key));if(legacy){const migrated=migrateSave(legacy);localStorage.setItem(SAVE_KEY,JSON.stringify(migrated));return migrated}}return defaultState()}
@@ -85,7 +98,7 @@ function enforceStorageCaps(){
   state.metal=Math.min(state.metal,storageCap("metal"));
   state.parts=Math.min(state.parts,storageCap("parts"));
 }
-function powerSupply(){return state.solars*(BUILDINGS.solar.powerGen||0)}
+function powerSupply(){return LANDER_POWER+state.solars*(BUILDINGS.solar.powerGen||0)}
 function capacity(type){return (state[BUILDING_KEYS[type]]||0)*WORKERS_PER_BUILDING}
 function staffingInfo(){return{farmWorkers:Math.min(capacity("farm"),roleCount("Farmer")),mineWorkers:Math.min(capacity("mine"),roleCount("Miner")),workshopWorkers:Math.min(capacity("workshop"),roleCount("Engineer")),smelterWorkers:Math.min(capacity("smelter"),roleCount("Metallurgist")),waterWorkers:Math.min(capacity("water"),roleCount("Technician")),labWorkers:Math.min(capacity("lab"),roleCount("Scientist")),farmIdle:Math.max(0,capacity("farm")-Math.min(capacity("farm"),roleCount("Farmer"))),mineIdle:Math.max(0,capacity("mine")-Math.min(capacity("mine"),roleCount("Miner"))),workshopIdle:Math.max(0,capacity("workshop")-Math.min(capacity("workshop"),roleCount("Engineer"))),smelterIdle:Math.max(0,capacity("smelter")-Math.min(capacity("smelter"),roleCount("Metallurgist"))),waterIdle:Math.max(0,capacity("water")-Math.min(capacity("water"),roleCount("Technician"))),labIdle:Math.max(0,capacity("lab")-Math.min(capacity("lab"),roleCount("Scientist")))}}
 function computePowerStatus(){
@@ -141,7 +154,7 @@ function hourlyProduction(){
   return{
     food:s.farmWorkers*BUILDINGS.farm.perWorkerHour*state.modifiers.farm*eff,
     ore:ps.mine.powered*BUILDINGS.mine.perWorkerHour*state.modifiers.mine*eff,
-    parts:ps.workshop.powered*BUILDINGS.workshop.perWorkerHour*state.modifiers.workshop*eff,
+    parts:ps.workshop.powered*BUILDINGS.workshop.perWorkerHour*state.modifiers.workshop*WORKSHOP_UPGRADE_MULTIPLIER**state.workshopLevel*eff,
     research:ps.lab.powered*BUILDINGS.lab.perWorkerHour*state.modifiers.lab*eff,
     water:ps.water.powered*BUILDINGS.water.perWorkerHour*state.modifiers.water*eff,
     metal:possibleMetalWorkers*BUILDINGS.smelter.perWorkerHour*state.modifiers.smelter*eff,
@@ -152,9 +165,11 @@ function hourlyProduction(){
 function applyProduction(seconds){
   const hours=seconds/60,p=hourlyProduction();
   state.food+=p.food*hours; state.water+=p.water*hours; state.ore+=p.ore*hours;
-  state.parts+=p.parts*hours; state.research+=p.research*hours; state.metal+=p.metal*hours;
-  state.ore-=p.oreUsedBySmelters*hours;
-  if(state.ore<0) state.ore=0;
+  state.parts+=p.parts*hours; state.research+=p.research*hours;
+  const oreUsed = Math.min(state.ore, p.oreUsedBySmelters * hours);
+  const oreRequested = p.oreUsedBySmelters * hours;
+  state.ore -= oreUsed;
+  if (oreRequested > 0) state.metal += p.metal * hours * (oreUsed / oreRequested);
   enforceStorageCaps();
 }
 function applyMorale(seconds){
@@ -213,16 +228,43 @@ window.buyResearch=function(key){
   state.research-=item.baseCost; state.researchOwned[key]=true; item.apply(state);
   addLog(item.name+" researched."); saveState(); renderAll();
 }
-function simulateOfflineProgress(secondsElapsed){
-  if(secondsElapsed<=0)return null;
-  const seconds=Math.min(secondsElapsed,OFFLINE_CAP_SECONDS),before={food:state.food,water:state.water,ore:state.ore,metal:state.metal,parts:state.parts,research:state.research,morale:state.morale,colonists:totalPopulation(),day:state.day};
-  let remaining=seconds;
-  while(remaining>0){
-    const step=Math.min(60,remaining),scaled=step*state.speed;
-    state.progress+=scaled/(24*60); applyProduction(scaled); applyMorale(scaled); fillHousing();
-    while(state.progress>=1){state.progress-=1; endDay()}
-    remaining-=step;
+function workshopUpgradeCost() {
+  return 4 + 2 * state.workshopLevel;
+}
+
+window.upgradeWorkshop = function () {
+  const cost = workshopUpgradeCost();
+  if (!state.workshops || state.parts < cost) return;
+  state.parts -= cost;
+  state.workshopLevel += 1;
+  addLog(`Workshop tooling upgraded to level ${state.workshopLevel}.`);
+  saveState();
+  renderAll();
+};
+
+function advanceColony(seconds) {
+  if (state.paused || seconds <= 0) return;
+  let remaining = Math.min(seconds, OFFLINE_CAP_SECONDS) * state.speed;
+  while (remaining > 0) {
+    const untilDayEnd = (1 - state.progress) * SECONDS_PER_DAY;
+    const step = Math.min(60, remaining, untilDayEnd);
+    applyProduction(step);
+    applyMorale(step);
+    fillHousing();
+    remaining -= step;
+    if (step === untilDayEnd) {
+      state.progress = 0;
+      endDay();
+    } else {
+      state.progress += step / SECONDS_PER_DAY;
+    }
   }
+}
+
+function simulateOfflineProgress(secondsElapsed){
+  if(state.paused || secondsElapsed<=0)return null;
+  const seconds=Math.min(secondsElapsed,OFFLINE_CAP_SECONDS),before={food:state.food,water:state.water,ore:state.ore,metal:state.metal,parts:state.parts,research:state.research,morale:state.morale,colonists:totalPopulation(),day:state.day};
+  advanceColony(seconds);
   const after={food:state.food,water:state.water,ore:state.ore,metal:state.metal,parts:state.parts,research:state.research,morale:state.morale,colonists:totalPopulation(),day:state.day};
   return{elapsedSeconds:seconds,capped:secondsElapsed>OFFLINE_CAP_SECONDS,deltaFood:after.food-before.food,deltaWater:after.water-before.water,deltaOre:after.ore-before.ore,deltaMetal:after.metal-before.metal,deltaParts:after.parts-before.parts,deltaResearch:after.research-before.research,deltaMorale:after.morale-before.morale,deltaColonists:after.colonists-before.colonists,deltaDays:after.day-before.day};
 }
@@ -255,6 +297,7 @@ window.inspectBuilding=function(type){
   else if(type==="warehouse") output=`+${WAREHOUSE_BONUS.food} food, +${WAREHOUSE_BONUS.water} water, +${WAREHOUSE_BONUS.ore} ore, +${WAREHOUSE_BONUS.metal} metal, +${WAREHOUSE_BONUS.parts} parts storage`;
   else if(type==="solar") output=`+${(state.solars*(BUILDINGS.solar.powerGen||0)).toFixed(1)} total power`;
   else if(type==="smelter") output=`${(Math.min(powered, state.ore/2)*BUILDINGS.smelter.perWorkerHour*mod*moraleEfficiency()).toFixed(2)} metal/hr, uses ${(Math.min(powered, state.ore/2)*2*mod*moraleEfficiency()).toFixed(2)} ore/hr`;
+  else if(type==="workshop") output=`${p.parts.toFixed(2)} parts/hr`;
   else if(type==="farm") output=`${(workers*BUILDINGS[type].perWorkerHour*mod*moraleEfficiency()).toFixed(2)} / hr`;
   else output=`${(powered*BUILDINGS[type].perWorkerHour*mod*moraleEfficiency()).toFixed(2)} / hr`;
   const c=buildCost(type);
@@ -267,7 +310,12 @@ window.inspectBuilding=function(type){
 }
 window.inspectResearch=function(key){const item=RESEARCH[key];state.selectedDetail={title:item.name,body:`${item.desc}<br><br><b>Cost:</b> ${item.baseCost} research<br><b>Status:</b> ${state.researchOwned[key]?"Researched":"Available"}`};openInspector()}
 function colonyClock(){const totalMinutes=Math.floor(state.progress*24*60),hours=Math.floor(totalMinutes/60)%24,minutes=totalMinutes%60;return `${String(hours).padStart(2,"0")}:${String(minutes).padStart(2,"0")}`}
-function update(){const now=Date.now(),delta=(now-state.lastTick)/1000;state.lastTick=now;if(!state.paused){const scaledDelta=delta*state.speed;state.progress+=scaledDelta/(24*60);applyProduction(scaledDelta);applyMorale(scaledDelta);fillHousing();while(state.progress>=1){state.progress-=1;endDay()}}}
+function update() {
+  const now = Date.now();
+  const elapsed = (now - state.lastTick) / 1000;
+  state.lastTick = now;
+  advanceColony(elapsed);
+}
 function renderTimeBar(){renderMarkup("timeBar", `<div class="card">Day ${state.day} · ${colonyClock()} · ${state.paused?"Paused":"Running"} · Speed x${state.speed}</div>`)}
 function renderResources() {
   const production = hourlyProduction();
@@ -275,7 +323,7 @@ function renderResources() {
   const cards = resources.map(key => {
     const label = key[0].toUpperCase() + key.slice(1);
     const cap = key === "research" ? "Unlimited storage" : `${storageCap(key)} capacity`;
-    const rate = production[key];
+    const rate = key === "ore" ? production.ore - production.oreUsedBySmelters : production[key];
     return resourceCard(key, label, state[key].toFixed(1), `${rate >= 0 ? "+" : ""}${rate.toFixed(2)}/hr`, cap);
   });
   cards.push(
@@ -314,6 +362,7 @@ function buildCard(type){
   else if(type==="warehouse") output=`+storage`;
   else if(type==="solar") output=`+${BUILDINGS.solar.powerGen} power each`;
   else if(type==="smelter") output=`${(Math.min(powered, state.ore/2)*BUILDINGS.smelter.perWorkerHour*state.modifiers.smelter*moraleEfficiency()).toFixed(2)} metal/hr`;
+  else if(type==="workshop") output=`${p.parts.toFixed(2)} parts/hr`;
   else if(type==="farm") output=`${(workers*BUILDINGS[type].perWorkerHour*(type==="farm"?state.modifiers.farm:type==="mine"?state.modifiers.mine:type==="workshop"?state.modifiers.workshop:type==="lab"?state.modifiers.lab:state.modifiers.water)*moraleEfficiency()).toFixed(2)} / hr`;
   else output=`${(powered*BUILDINGS[type].perWorkerHour*(type==="farm"?state.modifiers.farm:type==="mine"?state.modifiers.mine:type==="workshop"?state.modifiers.workshop:type==="lab"?state.modifiers.lab:state.modifiers.water)*moraleEfficiency()).toFixed(2)} / hr`;
   let powerMeta = "";
@@ -326,6 +375,16 @@ function buildCard(type){
   return `<div class="build-card" ><button class="inspect-button" onclick="inspectBuilding('${type}')">${BUILDINGS[type].name}</button><div>${BUILDINGS[type].desc}</div><div class="cost">Cost ${c.ore} ore${c.metal?` · ${c.metal} metal`:""}</div><div class="staffing">Built ${buildCount(type)} · Workers ${workers} / ${cap}${idle?` · Open ${idle}`:""}</div><div class="meta">${output}</div>${powerMeta}<button onclick="event.stopPropagation(); build('${type}')">Build</button></div>`;
 }
 function renderBuildings(){renderMarkup("buildings", `<div class="section-title">Production</div><div class="build-grid">${BUILD_GROUPS.production.map(buildCard).join("")}</div><div class="section-title">Science</div><div class="build-grid">${BUILD_GROUPS.science.map(buildCard).join("")}</div><div class="section-title">Infrastructure</div><div class="build-grid">${BUILD_GROUPS.infrastructure.map(buildCard).join("")}</div>`)}
+function renderWorkshopUpgrade() {
+  const cost = workshopUpgradeCost();
+  renderMarkup("workshopUpgrade", `<div class="research-card">
+    <strong>Workshop Tooling · Level ${state.workshopLevel}</strong>
+    <div>Each level increases parts production by 25%.</div>
+    <div class="cost">${cost} parts${state.workshops ? "" : " · Build a Workshop first"}</div>
+    <button ${state.workshops && state.parts >= cost ? "" : "disabled"} onclick="upgradeWorkshop()">Upgrade Tooling</button>
+  </div>`);
+}
+
 function renderResearch(){renderMarkup("researchPanel", `<div class="research-grid">${Object.keys(RESEARCH).map(key=>{const item=RESEARCH[key],owned=!!state.researchOwned[key];return `<div class="research-card" ><button class="inspect-button" onclick="inspectResearch('${key}')">${item.name}</button><div>${item.desc}</div><div class="cost">Cost ${item.baseCost} research</div><div class="tier">${owned?"Owned":"Available"}</div><button ${owned?"disabled":""} onclick="event.stopPropagation(); buyResearch('${key}')">${owned?"Owned":"Research"}</button></div>`}).join("")}</div>`)}
 function renderSystems(){const ps=computePowerStatus(); const disabled=ps.mine.unpowered+ps.workshop.unpowered+ps.smelter.unpowered+ps.lab.unpowered+ps.water.unpowered; renderMarkup("systems", `<div class="systems-grid"><div class="card"><div class="label">Power Supply</div><div class="value">${powerSupply().toFixed(1)}</div></div><div class="card"><div class="label">Power Demand</div><div class="value">${powerDemand().toFixed(1)}</div></div><div class="card"><div class="label">Power Used</div><div class="value">${actualPowerUsed().toFixed(1)}</div></div><div class="card"><div class="label">Power Efficiency</div><div class="value">${Math.round(powerEfficiency()*100)}%</div></div><div class="card"><div class="label">Disabled Workers</div><div class="value">${disabled}</div></div><div class="card"><div class="label">Free Beds</div><div class="value">${getHousing()-totalPopulation()}</div></div><div class="card"><div class="label">Food Storage</div><div class="value">${state.food.toFixed(0)} / ${storageCap("food")}</div></div><div class="card"><div class="label">Water Storage</div><div class="value">${state.water.toFixed(0)} / ${storageCap("water")}</div></div><div class="card"><div class="label">Ore Storage</div><div class="value">${state.ore.toFixed(0)} / ${storageCap("ore")}</div></div><div class="card"><div class="label">Metal Storage</div><div class="value">${state.metal.toFixed(0)} / ${storageCap("metal")}</div></div></div>`)}
 function openInspector() {
@@ -379,14 +438,15 @@ function renderAll() {
       break;
     case "research":
       renderResearch();
+      renderWorkshopUpgrade();
       break;
   }
   document.getElementById("pauseBtn").textContent = state.paused ? "Resume" : "Pause";
   document.getElementById("speedBtn").textContent = `Speed x${state.speed}`;
 }
-document.getElementById("pauseBtn").onclick=()=>{state.paused=!state.paused;saveState();renderAll()}
-document.getElementById("speedBtn").onclick=()=>{state.speed=state.speed===1?2:1;saveState();renderAll()}
-document.getElementById("saveBtn").onclick=()=>{state.lastTick=Date.now();saveState();addLog("Game saved.");renderAll()}
+document.getElementById("pauseBtn").onclick=()=>{update();state.paused=!state.paused;saveState();renderAll()}
+document.getElementById("speedBtn").onclick=()=>{update();state.speed=state.speed===1?2:1;saveState();renderAll()}
+document.getElementById("saveBtn").onclick=()=>{update();addLog("Game saved.");saveState();renderAll()}
 document.getElementById("resetBtn").onclick=()=>{if (!window.confirm("Reset this colony and replace its current save?")) return; state=defaultState();saveState();renderAll()}
 document.getElementById("helpBtn").onclick=()=>{document.getElementById("helpModal").classList.remove("hidden")}
 document.getElementById("closeHelp").onclick=()=>{document.getElementById("helpModal").classList.add("hidden")}
@@ -406,4 +466,4 @@ function loop(timestamp = 0) {
   }
   requestAnimationFrame(loop);
 }
-renderAll();initializeOfflineProgress();loop();setInterval(()=>{state.lastTick=Date.now();saveState()},5000)
+renderAll();initializeOfflineProgress();loop();setInterval(()=>{update();saveState()},5000)
