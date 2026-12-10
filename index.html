@@ -2,68 +2,80 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Frontier Colony Manager</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <header class="topbar">
-    <div>
-      <h1>Frontier Colony Manager</h1>
-      <div class="subtitle">Storage and power update</div>
-    </div>
+    <h1>Frontier Colony <span>Manager</span></h1>
+    <div id="timeBar" class="timebar"></div>
     <div class="buttons">
-      <button id="helpBtn">Instructions</button>
       <button id="pauseBtn">Pause</button>
       <button id="speedBtn">Speed x1</button>
       <button id="saveBtn">Save</button>
-      <button id="resetBtn">Reset</button>
+      <button id="helpBtn">Help</button>
     </div>
   </header>
 
-  <section id="timeBar" class="timebar"></section>
-  <section id="resources"></section>
+  <main>
+    <section class="telemetry" aria-labelledby="resourceHeading">
+      <h2 id="resourceHeading">Colony resources</h2>
+      <div id="resources"></div>
+    </section>
 
-  <div class="layout">
-    <div class="panel">
-      <h2>Colony Stats</h2>
-      <div id="stats"></div>
+    <nav class="views" aria-label="Colony views">
+      <button data-view="overview" aria-controls="overview" aria-pressed="true">Overview</button>
+      <button data-view="construction" aria-controls="construction" aria-pressed="false">Build</button>
+      <button data-view="workforce" aria-controls="workforce" aria-pressed="false">Crew</button>
+      <button data-view="research" aria-controls="research" aria-pressed="false">Research</button>
+    </nav>
 
-      <h2>Workforce</h2>
-      <div id="rolesPanel"></div>
-
-      <h2>Build</h2>
+    <section id="overview" class="view overview">
+      <section class="panel">
+        <h2>Systems</h2>
+        <div id="systems"></div>
+      </section>
+      <section class="panel">
+        <h2>Event Log</h2>
+        <div id="log"></div>
+      </section>
+      <details class="panel save-tools">
+        <summary>Save tools</summary>
+        <div class="buttons">
+          <button id="exportBtn">Export Save Code</button>
+          <button id="importBtn">Import Save Code</button>
+          <button id="resetBtn" class="danger">Reset Colony</button>
+        </div>
+      </details>
+    </section>
+    <section id="construction" class="view panel" hidden>
+      <h2>Construction</h2>
       <div id="buildings"></div>
-    </div>
-
-    <div class="panel">
+    </section>
+    <section id="workforce" class="view panel" hidden>
+      <h2>Workforce</h2>
+      <div id="stats"></div>
+      <div id="rolesPanel"></div>
+    </section>
+    <section id="research" class="view panel" hidden>
       <h2>Research Lab</h2>
       <div id="researchPanel"></div>
+    </section>
+  </main>
 
-      <h2>Save Tools</h2>
-      <div class="save-tools">
-        <button id="exportBtn">Export Save Code</button>
-        <button id="importBtn">Import Save Code</button>
-        <div class="warning">
-          Keep your export code somewhere safe. Future updates may change the game, and this code is the safest way to restore progress if something goes wrong.
-        </div>
-      </div>
-
-      <h2>Details</h2>
-      <div id="detailsBox" class="details-box">Tap a resource, role, building, or upgrade card to inspect it.</div>
-
-      <h2>Systems</h2>
-      <div id="systems"></div>
-
-      <h2>Event Log</h2>
-      <div id="log"></div>
-    </div>
-  </div>
+  <dialog id="inspector" aria-labelledby="detailHeading">
+    <form method="dialog">
+      <h2 id="detailHeading">Details</h2>
+      <div id="detailsBox" class="details-box"></div>
+      <button>Close</button>
+    </form>
+  </dialog>
 
   <div id="helpModal" class="modal hidden">
     <div class="modal-content">
       <h2>How to Play</h2>
-      <p>This update adds storage caps and a power grid.</p>
+      <p>Build production facilities and assign crew to keep the colony supplied.</p>
       <ul>
         <li>Every staffed production building supports <b>2 workers per building</b></li>
         <li><b>Farmers</b> staff Farms</li>
@@ -116,6 +128,6 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

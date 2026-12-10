@@ -228,7 +228,7 @@ function simulateOfflineProgress(secondsElapsed){
 }
 function initializeOfflineProgress(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return;const parsed=JSON.parse(raw);if(typeof parsed.lastTick!=="number")return;const elapsedSeconds=Math.max(0,(Date.now()-parsed.lastTick)/1000),summary=simulateOfflineProgress(elapsedSeconds);state.lastTick=Date.now();saveState();if(summary&&summary.elapsedSeconds>=30)showOfflineSummary(summary)}catch{}}
 function showOfflineSummary(summary){const hours=summary.elapsedSeconds/3600;document.getElementById("offlineSummary").innerHTML=`<div><b>Time away:</b> ${hours.toFixed(2)} hours${summary.capped?" (capped)":""}</div><div><b>Days passed:</b> ${summary.deltaDays}</div><div><b>Food:</b> ${summary.deltaFood>=0?"+":""}${summary.deltaFood.toFixed(1)}</div><div><b>Water:</b> ${summary.deltaWater>=0?"+":""}${summary.deltaWater.toFixed(1)}</div><div><b>Ore:</b> ${summary.deltaOre>=0?"+":""}${summary.deltaOre.toFixed(1)}</div><div><b>Metal:</b> ${summary.deltaMetal>=0?"+":""}${summary.deltaMetal.toFixed(1)}</div><div><b>Parts:</b> ${summary.deltaParts>=0?"+":""}${summary.deltaParts.toFixed(1)}</div><div><b>Research:</b> ${summary.deltaResearch>=0?"+":""}${summary.deltaResearch.toFixed(1)}</div><div><b>Morale:</b> ${summary.deltaMorale>=0?"+":""}${summary.deltaMorale.toFixed(1)}</div><div><b>Colonists:</b> ${summary.deltaColonists>=0?"+":""}${summary.deltaColonists}</div>`;document.getElementById("offlineModal").classList.remove("hidden")}
-window.inspectRole=function(role){state.selectedDetail={title:role,body:`${ROLE_DESCRIPTIONS[role]}<br><br><b>Assigned:</b> ${roleCount(role)}`};renderDetails()}
+window.inspectRole=function(role){state.selectedDetail={title:role,body:`${ROLE_DESCRIPTIONS[role]}<br><br><b>Assigned:</b> ${roleCount(role)}`};openInspector()}
 window.inspectResource=function(key){
   let value="";
   if(key==="morale") value=`${state.morale.toFixed(0)}%`;
@@ -236,7 +236,7 @@ window.inspectResource=function(key){
   else if(key==="colonists") value=`${totalPopulation()} / ${getHousing()} housing`;
   else if(["food","water","ore","metal","parts"].includes(key)) value=`${state[key].toFixed(1)} / ${storageCap(key)}`;
   else value=state[key].toFixed?state[key].toFixed(1):String(state[key]);
-  state.selectedDetail={title:key.charAt(0).toUpperCase()+key.slice(1),body:`${RESOURCE_DETAILS[key]}<br><br><b>Current:</b> ${value}`};renderDetails();
+  state.selectedDetail={title:key.charAt(0).toUpperCase()+key.slice(1),body:`${RESOURCE_DETAILS[key]}<br><br><b>Current:</b> ${value}`};openInspector();
 }
 window.inspectBuilding=function(type){
   const s=staffingInfo(); const p=hourlyProduction(); const ps = p.powerStatus || computePowerStatus();
@@ -263,15 +263,40 @@ window.inspectBuilding=function(type){
     powerLine += `<br><b>Powered workers:</b> ${powered} · <b>Unpowered:</b> ${unpowered}`;
   }
   if (BUILDINGS[type].powerGen) powerLine += ` · <b>Power generation:</b> ${BUILDINGS[type].powerGen}`;
-  state.selectedDetail={title:BUILDINGS[type].name,body:`${BUILDINGS[type].desc}<br><br><b>Built:</b> ${buildCount(type)}<br><b>Workers:</b> ${workers} / ${(type==="rec"||type==="hab"||type==="warehouse"||type==="solar")?buildCount(type):capacity(type)}${idle?` · <b>Open slots:</b> ${idle}`:""}<br><b>Current effect:</b> ${output}<br>${powerLine}<br><b>Next cost:</b> ${c.ore} ore${c.metal?` · ${c.metal} metal`:""}`};renderDetails();
+  state.selectedDetail={title:BUILDINGS[type].name,body:`${BUILDINGS[type].desc}<br><br><b>Built:</b> ${buildCount(type)}<br><b>Workers:</b> ${workers} / ${(type==="rec"||type==="hab"||type==="warehouse"||type==="solar")?buildCount(type):capacity(type)}${idle?` · <b>Open slots:</b> ${idle}`:""}<br><b>Current effect:</b> ${output}<br>${powerLine}<br><b>Next cost:</b> ${c.ore} ore${c.metal?` · ${c.metal} metal`:""}`};openInspector();
 }
-window.inspectResearch=function(key){const item=RESEARCH[key];state.selectedDetail={title:item.name,body:`${item.desc}<br><br><b>Cost:</b> ${item.baseCost} research<br><b>Status:</b> ${state.researchOwned[key]?"Researched":"Available"}`};renderDetails()}
+window.inspectResearch=function(key){const item=RESEARCH[key];state.selectedDetail={title:item.name,body:`${item.desc}<br><br><b>Cost:</b> ${item.baseCost} research<br><b>Status:</b> ${state.researchOwned[key]?"Researched":"Available"}`};openInspector()}
 function colonyClock(){const totalMinutes=Math.floor(state.progress*24*60),hours=Math.floor(totalMinutes/60)%24,minutes=totalMinutes%60;return `${String(hours).padStart(2,"0")}:${String(minutes).padStart(2,"0")}`}
 function update(){const now=Date.now(),delta=(now-state.lastTick)/1000;state.lastTick=now;if(!state.paused){const scaledDelta=delta*state.speed;state.progress+=scaledDelta/(24*60);applyProduction(scaledDelta);applyMorale(scaledDelta);fillHousing();while(state.progress>=1){state.progress-=1;endDay()}}}
-function renderTimeBar(){document.getElementById("timeBar").innerHTML=`<div class="card">Day ${state.day} · ${colonyClock()} · ${state.paused?"Paused":"Running"} · Speed x${state.speed}</div>`}
-function renderResources(){const p=hourlyProduction();document.getElementById("resources").innerHTML=`<div class="resource" onclick="inspectResource('food')"><div class="label">Food</div><div class="value">${state.food.toFixed(1)}</div><div class="meta">+${p.food.toFixed(2)}/hr</div><div class="meta">${storageCap("food")} cap</div></div><div class="resource" onclick="inspectResource('water')"><div class="label">Water</div><div class="value">${state.water.toFixed(1)}</div><div class="meta">+${p.water.toFixed(2)}/hr</div><div class="meta">${storageCap("water")} cap</div></div><div class="resource" onclick="inspectResource('ore')"><div class="label">Ore</div><div class="value">${state.ore.toFixed(1)}</div><div class="meta">+${p.ore.toFixed(2)}/hr</div><div class="meta">${storageCap("ore")} cap</div></div><div class="resource" onclick="inspectResource('metal')"><div class="label">Metal</div><div class="value">${state.metal.toFixed(1)}</div><div class="meta">+${p.metal.toFixed(2)}/hr</div><div class="meta">${storageCap("metal")} cap</div></div><div class="resource" onclick="inspectResource('parts')"><div class="label">Parts</div><div class="value">${state.parts.toFixed(1)}</div><div class="meta">+${p.parts.toFixed(2)}/hr</div><div class="meta">${storageCap("parts")} cap</div></div><div class="resource" onclick="inspectResource('research')"><div class="label">Research</div><div class="value">${state.research.toFixed(1)}</div><div class="meta">+${p.research.toFixed(2)}/hr</div><div class="meta">unlimited</div></div><div class="resource" onclick="inspectResource('morale')"><div class="label">Morale</div><div class="value">${state.morale.toFixed(0)}%</div><div class="meta">continuous</div><div class="meta">power + morale</div></div><div class="resource" onclick="inspectResource('colonists')"><div class="label">Colonists</div><div class="value">${totalPopulation()}</div><div class="meta">${getHousing()} housing</div><div class="meta">${Math.max(0,totalPopulation()-totalAssignedWorkers())} idle</div></div><div class="resource" onclick="inspectResource('efficiency')"><div class="label">Efficiency</div><div class="value">${Math.round(colonyEfficiency()*100)}%</div><div class="meta">${Math.round(powerEfficiency()*100)}% power</div><div class="meta">${Math.round(moraleEfficiency()*100)}% morale</div></div>`}
-function renderStats(){document.getElementById("stats").innerHTML=`<div class="stat-grid"><div class="card"><div class="label">Day</div><div class="value">${state.day}</div></div><div class="card"><div class="label">Time</div><div class="value">${colonyClock()}</div></div><div class="card"><div class="label">Population</div><div class="value">${totalPopulation()}</div></div><div class="card"><div class="label">Housing</div><div class="value">${getHousing()}</div></div><div class="card"><div class="label">Idle Workers</div><div class="value">${Math.max(0,totalPopulation()-totalAssignedWorkers())}</div></div><div class="card"><div class="label">Warehouses</div><div class="value">${state.warehouses}</div></div></div>`}
-function renderRoles(){document.getElementById("rolesPanel").innerHTML=`<div class="roles-grid">${ROLES.map(role=>`<div class="role-card" onclick="inspectRole('${role}')"><div class="name">${role}</div><div class="meta">${roleCount(role)} assigned</div><div class="role-controls"><button class="small" onclick="event.stopPropagation(); shiftRole('${role}',-1)">-</button><button class="small" onclick="event.stopPropagation(); shiftRole('${role}',1)">+</button></div></div>`).join("")}</div>`}
+function renderTimeBar(){renderMarkup("timeBar", `<div class="card">Day ${state.day} · ${colonyClock()} · ${state.paused?"Paused":"Running"} · Speed x${state.speed}</div>`)}
+function renderResources() {
+  const production = hourlyProduction();
+  const resources = ["food", "water", "ore", "metal", "parts", "research"];
+  const cards = resources.map(key => {
+    const label = key[0].toUpperCase() + key.slice(1);
+    const cap = key === "research" ? "Unlimited storage" : `${storageCap(key)} capacity`;
+    const rate = production[key];
+    return resourceCard(key, label, state[key].toFixed(1), `${rate >= 0 ? "+" : ""}${rate.toFixed(2)}/hr`, cap);
+  });
+  cards.push(
+    resourceCard("morale", "Morale", `${state.morale.toFixed(0)}%`, "Crew wellbeing"),
+    resourceCard("colonists", "Colonists", totalPopulation(), `${getHousing()} beds`, `${Math.max(0, totalPopulation() - totalAssignedWorkers())} idle`),
+    resourceCard("efficiency", "Efficiency", `${Math.round(colonyEfficiency() * 100)}%`, `${Math.round(powerEfficiency() * 100)}% power`, `${Math.round(moraleEfficiency() * 100)}% morale`)
+  );
+  renderMarkup("resources", cards.join(""));
+}
+
+function resourceCard(key, label, value, primary, secondary = "") {
+  return `<button class="resource" onclick="inspectResource('${key}')">
+    <span class="label">${label}</span>
+    <span class="value">${value}</span>
+    <span class="meta">${primary}</span>
+    ${secondary ? `<span class="meta">${secondary}</span>` : ""}
+  </button>`;
+}
+
+function renderStats(){renderMarkup("stats", `<div class="stat-grid"><div class="card"><div class="label">Day</div><div class="value">${state.day}</div></div><div class="card"><div class="label">Time</div><div class="value">${colonyClock()}</div></div><div class="card"><div class="label">Population</div><div class="value">${totalPopulation()}</div></div><div class="card"><div class="label">Housing</div><div class="value">${getHousing()}</div></div><div class="card"><div class="label">Idle Workers</div><div class="value">${Math.max(0,totalPopulation()-totalAssignedWorkers())}</div></div><div class="card"><div class="label">Warehouses</div><div class="value">${state.warehouses}</div></div></div>`)}
+function renderRoles(){renderMarkup("rolesPanel", `<div class="roles-grid">${ROLES.map(role=>`<div class="role-card" ><button class="inspect-button" onclick="inspectRole('${role}')">${role}</button><div class="meta">${roleCount(role)} assigned</div><div class="role-controls"><button class="small" aria-label="Remove ${role}" onclick="shiftRole('${role}',-1)">-</button><button class="small" aria-label="Assign ${role}" onclick="shiftRole('${role}',1)">+</button></div></div>`).join("")}</div>`)}
 function buildCard(type){
   const s=staffingInfo(); const p=hourlyProduction(); const ps = p.powerStatus || computePowerStatus();
   let workers=0,idle=0,cap=capacity(type), powered=0, unpowered=0;
@@ -298,18 +323,71 @@ function buildCard(type){
   } else if (type==="solar") {
     powerMeta = `<div class="meta power-ok">Generating ${(buildCount(type)*(BUILDINGS.solar.powerGen||0)).toFixed(1)} power</div>`;
   }
-  return `<div class="build-card" onclick="inspectBuilding('${type}')"><div><b>${BUILDINGS[type].name}</b></div><div>${BUILDINGS[type].desc}</div><div class="cost">Cost ${c.ore} ore${c.metal?` · ${c.metal} metal`:""}</div><div class="staffing">Built ${buildCount(type)} · Workers ${workers} / ${cap}${idle?` · Open ${idle}`:""}</div><div class="meta">${output}</div>${powerMeta}<button onclick="event.stopPropagation(); build('${type}')">Build</button></div>`;
+  return `<div class="build-card" ><button class="inspect-button" onclick="inspectBuilding('${type}')">${BUILDINGS[type].name}</button><div>${BUILDINGS[type].desc}</div><div class="cost">Cost ${c.ore} ore${c.metal?` · ${c.metal} metal`:""}</div><div class="staffing">Built ${buildCount(type)} · Workers ${workers} / ${cap}${idle?` · Open ${idle}`:""}</div><div class="meta">${output}</div>${powerMeta}<button onclick="event.stopPropagation(); build('${type}')">Build</button></div>`;
 }
-function renderBuildings(){document.getElementById("buildings").innerHTML=`<div class="section-title">Production</div><div class="build-grid">${BUILD_GROUPS.production.map(buildCard).join("")}</div><div class="section-title">Science</div><div class="build-grid">${BUILD_GROUPS.science.map(buildCard).join("")}</div><div class="section-title">Infrastructure</div><div class="build-grid">${BUILD_GROUPS.infrastructure.map(buildCard).join("")}</div>`}
-function renderResearch(){document.getElementById("researchPanel").innerHTML=`<div class="research-grid">${Object.keys(RESEARCH).map(key=>{const item=RESEARCH[key],owned=!!state.researchOwned[key];return `<div class="research-card" onclick="inspectResearch('${key}')"><div><b>${item.name}</b></div><div>${item.desc}</div><div class="cost">Cost ${item.baseCost} research</div><div class="tier">${owned?"Owned":"Available"}</div><button ${owned?"disabled":""} onclick="event.stopPropagation(); buyResearch('${key}')">${owned?"Owned":"Research"}</button></div>`}).join("")}</div>`}
-function renderSystems(){const ps=computePowerStatus(); const disabled=ps.mine.unpowered+ps.workshop.unpowered+ps.smelter.unpowered+ps.lab.unpowered+ps.water.unpowered; document.getElementById("systems").innerHTML=`<div class="systems-grid"><div class="card"><div class="label">Power Supply</div><div class="value">${powerSupply().toFixed(1)}</div></div><div class="card"><div class="label">Power Demand</div><div class="value">${powerDemand().toFixed(1)}</div></div><div class="card"><div class="label">Power Used</div><div class="value">${actualPowerUsed().toFixed(1)}</div></div><div class="card"><div class="label">Power Efficiency</div><div class="value">${Math.round(powerEfficiency()*100)}%</div></div><div class="card"><div class="label">Disabled Workers</div><div class="value">${disabled}</div></div><div class="card"><div class="label">Free Beds</div><div class="value">${getHousing()-totalPopulation()}</div></div><div class="card"><div class="label">Food Storage</div><div class="value">${state.food.toFixed(0)} / ${storageCap("food")}</div></div><div class="card"><div class="label">Water Storage</div><div class="value">${state.water.toFixed(0)} / ${storageCap("water")}</div></div><div class="card"><div class="label">Ore Storage</div><div class="value">${state.ore.toFixed(0)} / ${storageCap("ore")}</div></div><div class="card"><div class="label">Metal Storage</div><div class="value">${state.metal.toFixed(0)} / ${storageCap("metal")}</div></div></div>`}
+function renderBuildings(){renderMarkup("buildings", `<div class="section-title">Production</div><div class="build-grid">${BUILD_GROUPS.production.map(buildCard).join("")}</div><div class="section-title">Science</div><div class="build-grid">${BUILD_GROUPS.science.map(buildCard).join("")}</div><div class="section-title">Infrastructure</div><div class="build-grid">${BUILD_GROUPS.infrastructure.map(buildCard).join("")}</div>`)}
+function renderResearch(){renderMarkup("researchPanel", `<div class="research-grid">${Object.keys(RESEARCH).map(key=>{const item=RESEARCH[key],owned=!!state.researchOwned[key];return `<div class="research-card" ><button class="inspect-button" onclick="inspectResearch('${key}')">${item.name}</button><div>${item.desc}</div><div class="cost">Cost ${item.baseCost} research</div><div class="tier">${owned?"Owned":"Available"}</div><button ${owned?"disabled":""} onclick="event.stopPropagation(); buyResearch('${key}')">${owned?"Owned":"Research"}</button></div>`}).join("")}</div>`)}
+function renderSystems(){const ps=computePowerStatus(); const disabled=ps.mine.unpowered+ps.workshop.unpowered+ps.smelter.unpowered+ps.lab.unpowered+ps.water.unpowered; renderMarkup("systems", `<div class="systems-grid"><div class="card"><div class="label">Power Supply</div><div class="value">${powerSupply().toFixed(1)}</div></div><div class="card"><div class="label">Power Demand</div><div class="value">${powerDemand().toFixed(1)}</div></div><div class="card"><div class="label">Power Used</div><div class="value">${actualPowerUsed().toFixed(1)}</div></div><div class="card"><div class="label">Power Efficiency</div><div class="value">${Math.round(powerEfficiency()*100)}%</div></div><div class="card"><div class="label">Disabled Workers</div><div class="value">${disabled}</div></div><div class="card"><div class="label">Free Beds</div><div class="value">${getHousing()-totalPopulation()}</div></div><div class="card"><div class="label">Food Storage</div><div class="value">${state.food.toFixed(0)} / ${storageCap("food")}</div></div><div class="card"><div class="label">Water Storage</div><div class="value">${state.water.toFixed(0)} / ${storageCap("water")}</div></div><div class="card"><div class="label">Ore Storage</div><div class="value">${state.ore.toFixed(0)} / ${storageCap("ore")}</div></div><div class="card"><div class="label">Metal Storage</div><div class="value">${state.metal.toFixed(0)} / ${storageCap("metal")}</div></div></div>`)}
+function openInspector() {
+  renderDetails();
+  const inspector = document.getElementById("inspector");
+  if (!inspector.open) inspector.showModal();
+}
+
 function renderDetails(){document.getElementById("detailsBox").innerHTML=`<b>${state.selectedDetail.title}</b><div style="margin-top:8px;">${state.selectedDetail.body}</div>`}
-function renderLog(){document.getElementById("log").innerHTML=state.log.map(l=>`<div class="log-entry">${l}</div>`).join("")}
-function renderAll(){renderTimeBar();renderResources();renderStats();renderRoles();renderBuildings();renderResearch();renderSystems();renderDetails();renderLog();document.getElementById("pauseBtn").textContent=state.paused?"Resume":"Pause";document.getElementById("speedBtn").textContent=`Speed x${state.speed}`}
+function renderLog(){renderMarkup("log", state.log.map(l=>`<div class="log-entry">${l}</div>`).join(""))}
+const renderedMarkup = new Map();
+function renderMarkup(id, markup) {
+  if (renderedMarkup.get(id) === markup) return;
+  const container = document.getElementById(id);
+  const active = document.activeElement;
+  const buttons = [...container.querySelectorAll("button")];
+  const focusIndex = buttons.indexOf(active);
+  container.innerHTML = markup;
+  if (focusIndex >= 0) container.querySelectorAll("button")[focusIndex]?.focus({ preventScroll: true });
+  renderedMarkup.set(id, markup);
+}
+
+const viewButtons = [...document.querySelectorAll("[data-view]")];
+let currentView = "overview";
+for (const button of viewButtons) {
+  button.addEventListener("click", () => {
+    currentView = button.dataset.view;
+    for (const viewButton of viewButtons) {
+      const selected = viewButton === button;
+      viewButton.setAttribute("aria-pressed", String(selected));
+      document.getElementById(viewButton.dataset.view).hidden = !selected;
+    }
+    renderAll();
+  });
+}
+
+function renderAll() {
+  renderTimeBar();
+  renderResources();
+  switch (currentView) {
+    case "overview":
+      renderSystems();
+      renderLog();
+      break;
+    case "construction":
+      renderBuildings();
+      break;
+    case "workforce":
+      renderStats();
+      renderRoles();
+      break;
+    case "research":
+      renderResearch();
+      break;
+  }
+  document.getElementById("pauseBtn").textContent = state.paused ? "Resume" : "Pause";
+  document.getElementById("speedBtn").textContent = `Speed x${state.speed}`;
+}
 document.getElementById("pauseBtn").onclick=()=>{state.paused=!state.paused;saveState();renderAll()}
 document.getElementById("speedBtn").onclick=()=>{state.speed=state.speed===1?2:1;saveState();renderAll()}
 document.getElementById("saveBtn").onclick=()=>{state.lastTick=Date.now();saveState();addLog("Game saved.");renderAll()}
-document.getElementById("resetBtn").onclick=()=>{state=defaultState();saveState();renderAll()}
+document.getElementById("resetBtn").onclick=()=>{if (!window.confirm("Reset this colony and replace its current save?")) return; state=defaultState();saveState();renderAll()}
 document.getElementById("helpBtn").onclick=()=>{document.getElementById("helpModal").classList.remove("hidden")}
 document.getElementById("closeHelp").onclick=()=>{document.getElementById("helpModal").classList.add("hidden")}
 document.getElementById("closeOffline").onclick=()=>{document.getElementById("offlineModal").classList.add("hidden")}
@@ -319,5 +397,13 @@ document.getElementById("copyExportBtn").onclick=async()=>{const box=document.ge
 document.getElementById("importBtn").onclick=()=>{document.getElementById("importCodeBox").value="";document.getElementById("importModal").classList.remove("hidden")}
 document.getElementById("closeImportBtn").onclick=()=>{document.getElementById("importModal").classList.add("hidden")}
 document.getElementById("confirmImportBtn").onclick=()=>{const code=document.getElementById("importCodeBox").value.trim();if(!code){addLog("No save code entered.");renderAll();return}try{importSaveCode(code);document.getElementById("importModal").classList.add("hidden")}catch(err){addLog("Import failed. Save code was invalid.");renderAll()}}
-function loop(){update();renderAll();requestAnimationFrame(loop)}
+let nextRender = 0;
+function loop(timestamp = 0) {
+  update();
+  if (timestamp >= nextRender) {
+    renderAll();
+    nextRender = timestamp + 250;
+  }
+  requestAnimationFrame(loop);
+}
 renderAll();initializeOfflineProgress();loop();setInterval(()=>{state.lastTick=Date.now();saveState()},5000)

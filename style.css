@@ -1,38 +1,174 @@
-body{font-family:Arial,Helvetica,sans-serif;background:#12161c;color:#e6eef7;margin:0;padding:10px}
-.topbar{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;flex-wrap:wrap}
-h1,h2,h3,h4{margin:0 0 10px 0}.subtitle{color:#9eb0c7;font-size:14px}
-.buttons{display:flex;gap:6px;flex-wrap:wrap}
-.layout{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.panel{background:#1d2530;padding:10px;border-radius:10px;border:1px solid #2c3745}
-button{background:#2a3442;border:none;color:white;padding:10px;margin:4px 0;border-radius:8px;width:100%;font-weight:700}
-button:hover{background:#3a475a}
-button.small{padding:7px 8px;font-size:13px;margin:0}
-button:disabled{opacity:.5}
-#resources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
-.resource,.card,.role-card,.build-card,.research-card{background:#151b24;padding:8px;border-radius:8px;border:1px solid #252f3c}
-.resource{text-align:center;cursor:pointer}
-.resource .label,.meta{font-size:12px;color:#9eb0c7}
-.resource .value,.card .value{font-size:22px;font-weight:800}
-.stat-grid,.systems-grid,.roles-grid,.build-grid,.research-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.role-card .name{font-weight:700}
-.role-controls{display:flex;gap:6px;margin-top:6px}.role-controls button{flex:1}
-.cost,.staffing,.tier{font-size:12px;color:#e2c27a;margin:6px 0}
-.build-card,.role-card,.research-card{cursor:pointer}
-.section-title{font-size:12px;color:#9eb0c7;letter-spacing:.03em;text-transform:uppercase;margin:12px 0 6px 0}
-.details-box{min-height:190px;line-height:1.45;margin-bottom:10px}
-.save-tools{margin-bottom:10px}
-.warning{background:#151b24;border:1px solid #5a4a1f;color:#f6d98b;padding:10px;border-radius:8px;font-size:12px;line-height:1.45}
-.code-box{width:100%;min-height:150px;background:#11161d;color:#e6eef7;border:1px solid #2c3745;border-radius:8px;padding:10px;box-sizing:border-box;font-family:monospace;font-size:12px;margin-bottom:10px}
-#log{max-height:260px;overflow:auto;display:grid;gap:6px}
-.log-entry{background:#151b24;padding:8px;border-radius:6px;border:1px solid #252f3c}
-.timebar{background:#1d2530;border:1px solid #2c3745;border-radius:10px;padding:10px;margin-bottom:10px}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000}
-.modal-content{background:#1d2530;padding:20px;border-radius:10px;max-width:560px;max-height:80vh;overflow:auto;border:1px solid #2c3745;width:min(560px,100%)}
-.hidden{display:none}
-.offline-summary{background:#151b24;padding:10px;border-radius:8px;border:1px solid #252f3c;line-height:1.55;margin-bottom:12px}
-@media (max-width:900px){.layout{grid-template-columns:1fr}#resources{grid-template-columns:repeat(2,minmax(0,1fr))}.stat-grid,.systems-grid,.roles-grid,.build-grid,.research-grid{grid-template-columns:1fr 1fr}}
+:root {
+  color-scheme: dark;
+  --background: #101619;
+  --panel: #172126;
+  --card: #1d2a30;
+  --border: #33454c;
+  --text: #eef6f4;
+  --muted: #afc1c4;
+  --accent: #a9e9c9;
+  --amber: #f0cc8b;
+  font-family: system-ui, sans-serif;
+  background: var(--background);
+  color: var(--text);
+}
 
+* { box-sizing: border-box; }
+[hidden], .hidden { display: none !important; }
 
-.power-ok{color:#97f2c7}
-.power-warn{color:#f6d98b}
-.power-off{color:#ff9b9b}
+body {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(14px, 3vw, 36px);
+}
+
+h1, h2 { margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(1.55rem, 4vw, 2.5rem); letter-spacing: -.04em; }
+h1 span { color: var(--muted); font-weight: 450; }
+h2 { font-size: 1.15rem; margin-bottom: 14px; }
+.topbar { display: grid; gap: 14px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.timebar .card { padding: 0; border: 0; background: none; color: var(--accent); font: 0.82rem ui-monospace, monospace; }
+.buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+
+button {
+  min-height: 44px;
+  padding: 8px 13px;
+  color: var(--text);
+  background: #25363e;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button:hover { background: #314751; }
+button:disabled { opacity: .6; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.danger { color: #ffc0b6; }
+
+.telemetry { margin: 22px 0; }
+#resources { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.resource {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 10px 8px;
+  text-align: left;
+  background: var(--panel);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.resource:hover { border-color: var(--accent); }
+.label, .meta { font-size: .75rem; color: var(--muted); }
+.resource .value, .card .value {
+  font: 650 clamp(1.05rem, 3vw, 1.5rem) ui-monospace, monospace;
+  color: var(--accent);
+}
+
+.views {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 14px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
+}
+.views button { padding-inline: 4px; border-color: transparent; background: transparent; font-size: .84rem; }
+.views button:hover { border-color: var(--border); }
+.views button[aria-pressed="true"] { color: #14271f; background: var(--accent); }
+
+.overview { display: grid; gap: 12px; align-items: start; }
+.panel {
+  min-width: 0;
+  background: var(--panel);
+  padding: clamp(12px, 2vw, 20px);
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+.stat-grid, .systems-grid, .roles-grid, .build-grid, .research-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.card, .role-card, .build-card, .research-card, .log-entry {
+  min-width: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+#stats { margin-bottom: 14px; }
+.role-controls { display: flex; gap: 6px; margin-top: 8px; }
+.role-controls button { flex: 1; }
+.build-card, .research-card { display: flex; flex-direction: column; gap: 5px; font-size: .86rem; }
+.build-card > button:last-child, .research-card > button:last-child { margin-top: auto; }
+.inspect-button {
+  display: block;
+  min-height: 44px;
+  padding: 4px;
+  text-align: left;
+  background: transparent;
+  color: var(--accent);
+  border-color: transparent;
+  overflow-wrap: anywhere;
+}
+.cost, .staffing, .tier { font-size: .76rem; color: var(--amber); }
+.section-title {
+  font-size: .78rem;
+  color: var(--muted);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  margin: 16px 0 7px;
+}
+#log { max-height: 280px; overflow: auto; display: grid; gap: 6px; }
+.log-entry { font-size: .85rem; }
+.save-tools summary { cursor: pointer; font-weight: 650; }
+.save-tools .buttons { margin-top: 12px; }
+.details-box { margin-bottom: 16px; line-height: 1.5; }
+.warning { color: var(--amber); font-size: .85rem; line-height: 1.45; }
+.code-box {
+  width: 100%;
+  min-height: 135px;
+  background: var(--background);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  font: 1rem monospace;
+  margin-bottom: 10px;
+}
+.modal, dialog::backdrop { background: rgb(4 10 12 / .78); }
+.modal { position: fixed; inset: 0; display: grid; place-items: center; padding: 14px; z-index: 1000; }
+.modal-content, dialog {
+  color: var(--text);
+  background: var(--panel);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  width: min(550px, 100%);
+  max-height: 85vh;
+  overflow: auto;
+}
+dialog { width: min(550px, calc(100% - 28px)); }
+.offline-summary { line-height: 1.55; margin-bottom: 12px; }
+.power-ok { color: var(--accent); }
+.power-warn { color: var(--amber); }
+.power-off { color: #ffaaa1; }
+
+@media (min-width: 650px) {
+  .topbar { grid-template-columns: 1fr auto; align-items: center; }
+  .topbar .buttons { grid-column: 2; grid-row: 1 / span 2; }
+  #resources { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .resource { padding: 12px; }
+  .overview { grid-template-columns: 3fr 2fr; }
+  .save-tools { grid-column: 1 / -1; }
+  .roles-grid, .build-grid, .research-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1050px) {
+  #resources { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+}
