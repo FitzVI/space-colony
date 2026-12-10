@@ -51,6 +51,7 @@
     </section>
     <section id="construction" class="view panel" hidden>
       <h2>Construction</h2>
+      <button onclick="gatherWood()">Gather Wood (+1)</button>
       <div id="buildings"></div>
     </section>
     <section id="workforce" class="view panel" hidden>
@@ -75,12 +76,12 @@
   <div id="helpModal" class="modal hidden">
     <div class="modal-content">
       <h2>How to Play</h2>
-      <p>Start with a Farm, Mine, and Water Condenser. Your lander provides 6 power, and Solar Arrays expand the grid.</p>
+      <p>Gather wood and build a Farm and Water Collector. Then build a Mine to gather ore by hand. Spend ore on a Solar Array to power expansion.</p>
       <ul>
         <li>Every staffed production building supports <b>2 workers per building</b></li>
         <li><b>Farmers</b> staff Farms</li>
         <li><b>Miners</b> staff Mines</li>
-        <li><b>Technicians</b> staff Water Condensers</li>
+        <li><b>Technicians</b> staff Water Collectors</li>
         <li><b>Metallurgists</b> staff Smelters</li>
         <li><b>Scientists</b> staff Labs</li>
         <li>Smelters convert <b>Ore into Metal</b></li>
@@ -127,6 +128,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
