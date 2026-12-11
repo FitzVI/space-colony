@@ -1,10 +1,12 @@
 const SAVE_KEY="frontierColonySave";
-const SAVE_VERSION=8;
+const SAVE_VERSION=9;
 const LANDER_POWER=6;
 const STARTING_ORE=18; // Legacy recovery only.
 const STARTING_WOOD=16;
-const HAND_MINING_RATE=0.35;
-const SECONDS_PER_DAY=24*60;
+const HAND_MINING_RATE=0.0875;
+const FOOD_PER_COLONIST_PER_SECOND = 0.01;
+const WATER_PER_COLONIST_PER_SECOND = 0.007;
+const REC_MORALE_PER_SECOND = 0.1;
 const LEGACY_KEYS=["colonySaveV3_11","colonySaveV3_10","colonySaveV3_9","colonySaveV3_8_1","colonySaveV3_8_fix","colonySaveV3_8","colonySaveV3_7","colonySaveV3_6","colonySaveV3_5"];
 const OFFLINE_CAP_SECONDS=60*60*8;
 const WORKERS_PER_BUILDING=2;
@@ -13,15 +15,15 @@ const BASE_STORAGE={wood:100,food:100,water:100,ore:120,metal:80};
 const WAREHOUSE_BONUS={wood:100,food:100,water:100,ore:120,metal:80};
 
 const BUILDINGS={
-  farm:{name:"Farm",baseWood:3,role:"Farmer",perWorkerHour:1.1,desc:"Produces food over time.",powerUse:0},
-  mine:{name:"Mine",baseWood:5,role:"Miner",perWorkerHour:1.0,desc:"Miners gather ore by hand. Power boosts extraction.",powerUse:1},
-  smelter:{name:"Smelter",baseOre:5,baseMetal:0,role:"Metallurgist",perWorkerHour:1.0,desc:"Consumes ore to produce metal.",powerUse:2},
-  lab:{name:"Lab",baseOre:5,baseMetal:2,role:"Scientist",perWorkerHour:0.7,desc:"Produces research over time.",powerUse:2},
-  water:{name:"Water Collector",baseWood:4,role:"Technician",perWorkerHour:0.9,desc:"Collects water without power.",powerUse:0},
-  rec:{name:"Rec Room",baseOre:6,baseMetal:1,role:null,perWorkerHour:0,desc:"Improves morale over time.",powerUse:0},
-  hab:{name:"Habitat",baseWood:4,role:null,perWorkerHour:0,desc:"Adds housing capacity.",powerUse:0},
-  warehouse:{name:"Warehouse",baseOre:6,baseMetal:1,role:null,perWorkerHour:0,desc:"Increases storage capacity.",powerUse:0},
-  solar:{name:"Solar Array",baseOre:6,baseMetal:0,role:null,perWorkerHour:0,desc:"Generates power for the colony.",powerUse:0,powerGen:4}
+  farm:{name:"Farm",baseWood:3,role:"Farmer",perWorkerSecond:0.275,desc:"Produces food over time.",powerUse:0},
+  mine:{name:"Mine",baseWood:5,role:"Miner",perWorkerSecond:0.25,desc:"Miners gather ore by hand. Power boosts extraction.",powerUse:1},
+  smelter:{name:"Smelter",baseOre:5,baseMetal:0,role:"Metallurgist",perWorkerSecond:0.25,desc:"Consumes ore to produce metal.",powerUse:2},
+  lab:{name:"Lab",baseOre:5,baseMetal:2,role:"Scientist",perWorkerSecond:0.175,desc:"Produces research over time.",powerUse:2},
+  water:{name:"Water Collector",baseWood:4,role:"Technician",perWorkerSecond:0.225,desc:"Collects water without power.",powerUse:0},
+  rec:{name:"Rec Room",baseOre:6,baseMetal:1,role:null,perWorkerSecond:0,desc:"Improves morale over time.",powerUse:0},
+  hab:{name:"Habitat",baseWood:4,role:null,perWorkerSecond:0,desc:"Adds housing capacity.",powerUse:0},
+  warehouse:{name:"Warehouse",baseOre:6,baseMetal:1,role:null,perWorkerSecond:0,desc:"Increases storage capacity.",powerUse:0},
+  solar:{name:"Solar Array",baseOre:6,baseMetal:0,role:null,perWorkerSecond:0,desc:"Generates power for the colony.",powerUse:0,powerGen:4}
 };
 const BUILDING_KEYS={farm:"farms",mine:"mines",smelter:"smelters",lab:"labs",water:"waterBuildings",rec:"recs",hab:"habs",warehouse:"warehouses",solar:"solars"};
 const BUILD_GROUPS={production:["farm","mine","smelter"],science:["lab"],infrastructure:["water","hab","rec","warehouse","solar"]};
@@ -42,8 +44,8 @@ const ROLE_DESCRIPTIONS={
 };
 const RESOURCE_DETAILS={
   wood:"Gather wood in Construction to build basic facilities.",
-  food:"Food is produced by staffed Farms, capped by storage, and consumed daily by colonists.",
-  water:"Water is produced by staffed Water Collectors, capped by storage, and consumed daily by colonists.",
+  food:"Food is produced by staffed Farms, capped by storage, and consumed continuously by colonists.",
+  water:"Water is produced by staffed Water Collectors, capped by storage, and consumed continuously by colonists.",
   ore:"Ore is produced by staffed Mines, capped by storage, and used for construction and smelting.",
   metal:"Metal is produced by staffed Smelters from ore, capped by storage, and used by advanced buildings.",
   research:"Research is produced by staffed Labs and spent on upgrades. Research is not capped.",
@@ -52,7 +54,7 @@ const RESOURCE_DETAILS={
   efficiency:"Production efficiency is based on morale and current power supply."
 };
 
-function defaultState(){return{version:SAVE_VERSION,day:1,progress:0,paused:false,speed:1,lastTick:Date.now(),colonists:[{name:"Ada",role:"Farmer"},{name:"Milo",role:"Miner"},{name:"June",role:"Scientist"},{name:"Tara",role:"Miner"},{name:"Noah",role:"Farmer"},{name:"Vera",role:"Technician"}],food:25,water:22,wood:STARTING_WOOD,ore:0,metal:0,landerPower:0,research:0,morale:65,farms:0,mines:0,smelters:0,labs:0,waterBuildings:0,recs:0,habs:0,warehouses:0,solars:0,modifiers:{farm:1,mine:1,smelter:1,lab:1,water:1,housingBonus:0},researchOwned:{},selectedDetail:{title:"Welcome",body:"Build a Farm and Water Collector with wood to unlock mining."},log:["Colony established."]};}
+function defaultState(){return{version:SAVE_VERSION,paused:false,speed:1,lastTick:Date.now(),colonists:[{name:"Ada",role:"Farmer"},{name:"Milo",role:"Miner"},{name:"June",role:"Scientist"},{name:"Tara",role:"Miner"},{name:"Noah",role:"Farmer"},{name:"Vera",role:"Technician"}],food:25,water:22,wood:STARTING_WOOD,ore:0,metal:0,landerPower:0,research:0,morale:65,farms:0,mines:0,smelters:0,labs:0,waterBuildings:0,recs:0,habs:0,warehouses:0,solars:0,modifiers:{farm:1,mine:1,smelter:1,lab:1,water:1,housingBonus:0},researchOwned:{},selectedDetail:{title:"Welcome",body:"Build a Farm and Water Collector with wood to unlock mining."},log:["Colony established."]};}
 function safeParse(raw){try{return JSON.parse(raw)}catch{return null}}
 function normalizeColonists(colonists){if(!Array.isArray(colonists)) return [];return colonists.map((c,i)=>{let role=c&&typeof c.role==="string"?c.role:"Farmer";if(role==="Engineer")role="Miner";if(!ROLES.includes(role)) role="Farmer";return {name:(c&&c.name)?c.name:`Colonist-${i+1}`,role};});}
 function migrateSave(save){
@@ -87,7 +89,9 @@ function migrateSave(save){
     m.selectedDetail = base.selectedDetail;
     m.version = 8;
   }
-  if (!Number.isFinite(m.progress) || m.progress < 0 || m.progress >= 1) m.progress = 0;
+  delete m.day;
+  delete m.progress;
+  m.version = SAVE_VERSION;
   m.lastTick=Date.now(); return m;
 }
 function loadState(){const current=safeParse(localStorage.getItem(SAVE_KEY));if(current) return migrateSave(current);for(const key of LEGACY_KEYS){const legacy=safeParse(localStorage.getItem(key));if(legacy){const migrated=migrateSave(legacy);localStorage.setItem(SAVE_KEY,JSON.stringify(migrated));return migrated}}return defaultState()}
@@ -157,52 +161,47 @@ function powerEfficiency(){
 }
 function moraleEfficiency(){if(state.morale>=80)return 1.10;if(state.morale>=40)return 1.00;if(state.morale>=20)return 0.90;return 0.80}
 function colonyEfficiency(){return moraleEfficiency()*powerEfficiency()}
-function hourlyProduction(){
+function productionPerSecond(){
   const s=staffingInfo(), eff=moraleEfficiency(), ps=computePowerStatus();
   const possibleMetalWorkers=Math.min(ps.smelter.powered, state.ore/2);
   return{
-    food:s.farmWorkers*BUILDINGS.farm.perWorkerHour*state.modifiers.farm*eff,
-    ore:(ps.mine.powered*BUILDINGS.mine.perWorkerHour + ps.mine.unpowered*HAND_MINING_RATE)*state.modifiers.mine*eff,
-    research:ps.lab.powered*BUILDINGS.lab.perWorkerHour*state.modifiers.lab*eff,
-    water:ps.water.powered*BUILDINGS.water.perWorkerHour*state.modifiers.water*eff,
-    metal:possibleMetalWorkers*BUILDINGS.smelter.perWorkerHour*state.modifiers.smelter*eff,
+    food:s.farmWorkers*BUILDINGS.farm.perWorkerSecond*state.modifiers.farm*eff,
+    ore:(ps.mine.powered*BUILDINGS.mine.perWorkerSecond + ps.mine.unpowered*HAND_MINING_RATE)*state.modifiers.mine*eff,
+    research:ps.lab.powered*BUILDINGS.lab.perWorkerSecond*state.modifiers.lab*eff,
+    water:ps.water.powered*BUILDINGS.water.perWorkerSecond*state.modifiers.water*eff,
+    metal:possibleMetalWorkers*BUILDINGS.smelter.perWorkerSecond*state.modifiers.smelter*eff,
     oreUsedBySmelters:possibleMetalWorkers*2*state.modifiers.smelter*eff,
     powerStatus:ps
   };
 }
 function applyProduction(seconds){
-  const hours=seconds/60,p=hourlyProduction();
-  state.food+=p.food*hours; state.water+=p.water*hours; state.ore+=p.ore*hours;
-  state.research+=p.research*hours;
-  const oreUsed = Math.min(state.ore, p.oreUsedBySmelters * hours);
-  const oreRequested = p.oreUsedBySmelters * hours;
+  const p = productionPerSecond();
+  state.food = Math.max(0, state.food + (p.food - totalPopulation() * FOOD_PER_COLONIST_PER_SECOND) * seconds);
+  state.water = Math.max(0, state.water + (p.water - totalPopulation() * WATER_PER_COLONIST_PER_SECOND) * seconds);
+  state.ore += p.ore * seconds;
+  state.research+=p.research*seconds;
+  const oreUsed = Math.min(state.ore, p.oreUsedBySmelters * seconds);
+  const oreRequested = p.oreUsedBySmelters * seconds;
   state.ore -= oreUsed;
-  if (oreRequested > 0) state.metal += p.metal * hours * (oreUsed / oreRequested);
+  if (oreRequested > 0) state.metal += p.metal * seconds * (oreUsed / oreRequested);
   enforceStorageCaps();
 }
 function applyMorale(seconds){
-  const hours=seconds/60,beds=getHousing()-totalPopulation();
-  if(beds>0)state.morale+=0.2*hours;
-  state.morale+=state.recs*0.4*hours;
-  if(state.food<totalPopulation())state.morale-=0.5*hours;
-  if(state.water<Math.ceil(totalPopulation()*0.7))state.morale-=0.4*hours;
-  if(powerEfficiency()<1) state.morale-=0.2*hours;
+  if (getHousing() > totalPopulation()) state.morale += 0.05 * seconds;
+  state.morale += state.recs * REC_MORALE_PER_SECOND * seconds;
+  if (state.food <= 0) state.morale -= 0.125 * seconds;
+  if (state.water <= 0) state.morale -= 0.1 * seconds;
+  if (powerEfficiency() < 1) state.morale -= 0.05 * seconds;
   state.morale=clamp(state.morale,0,100);
 }
 function fillHousing(){
   const housing=getHousing(),names=["Iris","Cole","Nina","Evan","Lena","Jace"];
   while(state.colonists.length<housing){
-    const name=names[Math.floor(Math.random()*names.length)]+"-"+state.day+"-"+state.colonists.length,role=ROLES[Math.floor(Math.random()*ROLES.length)];
+    const name=names[Math.floor(Math.random()*names.length)]+"-"+state.colonists.length,role=ROLES[Math.floor(Math.random()*ROLES.length)];
     state.colonists.push({name,role});addLog("A new colonist arrived.");
   }
 }
-function endDay(){
-  const pop=totalPopulation();
-  state.food-=pop; state.water-=Math.ceil(pop*0.7);
-  if(state.food<=0){state.food=0;state.morale-=8;addLog("Food shortage hurt morale.")}
-  if(state.water<=0){state.water=0;state.morale-=6;addLog("Water shortage hurt morale.")}
-  state.morale=clamp(state.morale,0,100); state.day+=1;
-}
+
 function buildCount(type){return state[BUILDING_KEYS[type]]??0}
 function buildCost(type) {
   const built = buildCount(type);
@@ -263,30 +262,23 @@ function advanceColony(seconds) {
   if (state.paused || seconds <= 0) return;
   let remaining = Math.min(seconds, OFFLINE_CAP_SECONDS) * state.speed;
   while (remaining > 0) {
-    const untilDayEnd = (1 - state.progress) * SECONDS_PER_DAY;
-    const step = Math.min(60, remaining, untilDayEnd);
+    const step = Math.min(1, remaining);
+    fillHousing();
     applyProduction(step);
     applyMorale(step);
-    fillHousing();
     remaining -= step;
-    if (step === untilDayEnd) {
-      state.progress = 0;
-      endDay();
-    } else {
-      state.progress += step / SECONDS_PER_DAY;
-    }
   }
 }
 
 function simulateOfflineProgress(secondsElapsed){
   if(state.paused || secondsElapsed<=0)return null;
-  const seconds=Math.min(secondsElapsed,OFFLINE_CAP_SECONDS),before={food:state.food,water:state.water,ore:state.ore,metal:state.metal,research:state.research,morale:state.morale,colonists:totalPopulation(),day:state.day};
+  const seconds=Math.min(secondsElapsed,OFFLINE_CAP_SECONDS),before={food:state.food,water:state.water,ore:state.ore,metal:state.metal,research:state.research,morale:state.morale,colonists:totalPopulation()};
   advanceColony(seconds);
-  const after={food:state.food,water:state.water,ore:state.ore,metal:state.metal,research:state.research,morale:state.morale,colonists:totalPopulation(),day:state.day};
-  return{elapsedSeconds:seconds,capped:secondsElapsed>OFFLINE_CAP_SECONDS,deltaFood:after.food-before.food,deltaWater:after.water-before.water,deltaOre:after.ore-before.ore,deltaMetal:after.metal-before.metal,deltaResearch:after.research-before.research,deltaMorale:after.morale-before.morale,deltaColonists:after.colonists-before.colonists,deltaDays:after.day-before.day};
+  const after={food:state.food,water:state.water,ore:state.ore,metal:state.metal,research:state.research,morale:state.morale,colonists:totalPopulation()};
+  return{elapsedSeconds:seconds,capped:secondsElapsed>OFFLINE_CAP_SECONDS,deltaFood:after.food-before.food,deltaWater:after.water-before.water,deltaOre:after.ore-before.ore,deltaMetal:after.metal-before.metal,deltaResearch:after.research-before.research,deltaMorale:after.morale-before.morale,deltaColonists:after.colonists-before.colonists};
 }
 function initializeOfflineProgress(){try{const raw=localStorage.getItem(SAVE_KEY);if(!raw)return;const parsed=JSON.parse(raw);if(typeof parsed.lastTick!=="number")return;const elapsedSeconds=Math.max(0,(Date.now()-parsed.lastTick)/1000),summary=simulateOfflineProgress(elapsedSeconds);state.lastTick=Date.now();saveState();if(summary&&summary.elapsedSeconds>=30)showOfflineSummary(summary)}catch{}}
-function showOfflineSummary(summary){const hours=summary.elapsedSeconds/3600;document.getElementById("offlineSummary").innerHTML=`<div><b>Time away:</b> ${hours.toFixed(2)} hours${summary.capped?" (capped)":""}</div><div><b>Days passed:</b> ${summary.deltaDays}</div><div><b>Food:</b> ${summary.deltaFood>=0?"+":""}${summary.deltaFood.toFixed(1)}</div><div><b>Water:</b> ${summary.deltaWater>=0?"+":""}${summary.deltaWater.toFixed(1)}</div><div><b>Ore:</b> ${summary.deltaOre>=0?"+":""}${summary.deltaOre.toFixed(1)}</div><div><b>Metal:</b> ${summary.deltaMetal>=0?"+":""}${summary.deltaMetal.toFixed(1)}</div><div><b>Research:</b> ${summary.deltaResearch>=0?"+":""}${summary.deltaResearch.toFixed(1)}</div><div><b>Morale:</b> ${summary.deltaMorale>=0?"+":""}${summary.deltaMorale.toFixed(1)}</div><div><b>Colonists:</b> ${summary.deltaColonists>=0?"+":""}${summary.deltaColonists}</div>`;document.getElementById("offlineModal").classList.remove("hidden")}
+function showOfflineSummary(summary){const hours=summary.elapsedSeconds/3600;document.getElementById("offlineSummary").innerHTML=`<div><b>Time away:</b> ${hours.toFixed(2)} hours${summary.capped?" (capped)":""}</div><div><b>Food:</b> ${summary.deltaFood>=0?"+":""}${summary.deltaFood.toFixed(1)}</div><div><b>Water:</b> ${summary.deltaWater>=0?"+":""}${summary.deltaWater.toFixed(1)}</div><div><b>Ore:</b> ${summary.deltaOre>=0?"+":""}${summary.deltaOre.toFixed(1)}</div><div><b>Metal:</b> ${summary.deltaMetal>=0?"+":""}${summary.deltaMetal.toFixed(1)}</div><div><b>Research:</b> ${summary.deltaResearch>=0?"+":""}${summary.deltaResearch.toFixed(1)}</div><div><b>Morale:</b> ${summary.deltaMorale>=0?"+":""}${summary.deltaMorale.toFixed(1)}</div><div><b>Colonists:</b> ${summary.deltaColonists>=0?"+":""}${summary.deltaColonists}</div>`;document.getElementById("offlineModal").classList.remove("hidden")}
 window.inspectRole=function(role){state.selectedDetail={title:role,body:`${ROLE_DESCRIPTIONS[role]}<br><br><b>Assigned:</b> ${roleCount(role)}`};openInspector()}
 window.inspectResource=function(key){
   let value="";
@@ -298,7 +290,7 @@ window.inspectResource=function(key){
   state.selectedDetail={title:key.charAt(0).toUpperCase()+key.slice(1),body:`${RESOURCE_DETAILS[key]}<br><br><b>Current:</b> ${value}`};openInspector();
 }
 window.inspectBuilding=function(type){
-  const s=staffingInfo(); const p=hourlyProduction(); const ps = p.powerStatus || computePowerStatus();
+  const s=staffingInfo(); const p=productionPerSecond(); const ps = p.powerStatus || computePowerStatus();
   let workers=0,idle=0,powered=0,unpowered=0;
   if(type==="farm"){workers=s.farmWorkers;idle=s.farmIdle}
   if(type==="mine"){workers=s.mineWorkers;idle=s.mineIdle; powered=ps.mine.powered; unpowered=ps.mine.unpowered}
@@ -308,14 +300,14 @@ window.inspectBuilding=function(type){
   if(type==="rec"||type==="hab"||type==="warehouse"||type==="solar"){workers=buildCount(type);idle=0; powered=workers; unpowered=0}
   const mod=type==="farm"?state.modifiers.farm:type==="mine"?state.modifiers.mine:type==="smelter"?state.modifiers.smelter:type==="lab"?state.modifiers.lab:state.modifiers.water;
   let output="";
-  if(type==="rec") output=`${(state.recs*0.4).toFixed(2)} morale/hr`;
+  if(type==="rec") output=`${(state.recs*REC_MORALE_PER_SECOND).toFixed(2)} morale/s`;
   else if(type==="hab") output=`+2 housing each`;
   else if(type==="warehouse") output=`+${WAREHOUSE_BONUS.wood} wood, +${WAREHOUSE_BONUS.food} food, +${WAREHOUSE_BONUS.water} water, +${WAREHOUSE_BONUS.ore} ore, +${WAREHOUSE_BONUS.metal} metal storage`;
   else if(type==="solar") output=`+${(state.solars*(BUILDINGS.solar.powerGen||0)).toFixed(1)} total power`;
-  else if(type==="smelter") output=`${(Math.min(powered, state.ore/2)*BUILDINGS.smelter.perWorkerHour*mod*moraleEfficiency()).toFixed(2)} metal/hr, uses ${(Math.min(powered, state.ore/2)*2*mod*moraleEfficiency()).toFixed(2)} ore/hr`;
-  else if(type==="mine") output=`${p.ore.toFixed(2)} ore/hr`;
-  else if(type==="farm") output=`${(workers*BUILDINGS[type].perWorkerHour*mod*moraleEfficiency()).toFixed(2)} / hr`;
-  else output=`${(powered*BUILDINGS[type].perWorkerHour*mod*moraleEfficiency()).toFixed(2)} / hr`;
+  else if(type==="smelter") output=`${(Math.min(powered, state.ore/2)*BUILDINGS.smelter.perWorkerSecond*mod*moraleEfficiency()).toFixed(2)} metal/s, uses ${(Math.min(powered, state.ore/2)*2*mod*moraleEfficiency()).toFixed(2)} ore/s`;
+  else if(type==="mine") output=`${p.ore.toFixed(2)} ore/s`;
+  else if(type==="farm") output=`${(workers*BUILDINGS[type].perWorkerSecond*mod*moraleEfficiency()).toFixed(2)}/s`;
+  else output=`${(powered*BUILDINGS[type].perWorkerSecond*mod*moraleEfficiency()).toFixed(2)}/s`;
   const c=buildCost(type);
   let powerLine = `<b>Power use:</b> ${BUILDINGS[type].powerUse||0}`;
   if (["smelter","lab"].includes(type)) {
@@ -325,16 +317,14 @@ window.inspectBuilding=function(type){
   state.selectedDetail={title:BUILDINGS[type].name,body:`${BUILDINGS[type].desc}<br><br><b>Built:</b> ${buildCount(type)}<br><b>Workers:</b> ${workers} / ${(type==="rec"||type==="hab"||type==="warehouse"||type==="solar")?buildCount(type):capacity(type)}${idle?` · <b>Open slots:</b> ${idle}`:""}<br><b>Current effect:</b> ${output}<br>${powerLine}<br><b>Next cost:</b> ${formatCost(c)}`};openInspector();
 }
 window.inspectResearch=function(key){const item=RESEARCH[key];state.selectedDetail={title:item.name,body:`${item.desc}<br><br><b>Cost:</b> ${item.baseCost} research<br><b>Status:</b> ${state.researchOwned[key]?"Researched":"Available"}`};openInspector()}
-function colonyClock(){const totalMinutes=Math.floor(state.progress*24*60),hours=Math.floor(totalMinutes/60)%24,minutes=totalMinutes%60;return `${String(hours).padStart(2,"0")}:${String(minutes).padStart(2,"0")}`}
 function update() {
   const now = Date.now();
   const elapsed = (now - state.lastTick) / 1000;
   state.lastTick = now;
   advanceColony(elapsed);
 }
-function renderTimeBar(){renderMarkup("timeBar", `<div class="card">Day ${state.day} · ${colonyClock()} · ${state.paused?"Paused":"Running"} · Speed x${state.speed}</div>`)}
 function renderResources() {
-  const production = hourlyProduction();
+  const production = productionPerSecond();
   const resources = ["wood", "food", "water"];
   if (state.mines || state.ore || state.landerPower) resources.push("ore");
   if (state.smelters || state.metal || state.landerPower) resources.push("metal");
@@ -343,8 +333,13 @@ function renderResources() {
     const label = key[0].toUpperCase() + key.slice(1);
     const cap = key === "research" ? "Unlimited storage" : `${storageCap(key)} capacity`;
     if (key === "wood") return resourceCard(key, label, state.wood.toFixed(0), "Gather in Build", cap);
-    const rate = key === "ore" ? production.ore - production.oreUsedBySmelters : production[key];
-    return resourceCard(key, label, state[key].toFixed(1), `${rate >= 0 ? "+" : ""}${rate.toFixed(2)}/hr`, cap);
+    const consumption = {
+      food: totalPopulation() * FOOD_PER_COLONIST_PER_SECOND,
+      water: totalPopulation() * WATER_PER_COLONIST_PER_SECOND,
+      ore: production.oreUsedBySmelters
+    };
+    const rate = production[key] - (consumption[key] ?? 0);
+    return resourceCard(key, label, state[key].toFixed(1), `${rate >= 0 ? "+" : ""}${rate.toFixed(2)}/s`, cap);
   });
   cards.push(
     resourceCard("morale", "Morale", `${state.morale.toFixed(0)}%`, "Crew wellbeing"),
@@ -363,10 +358,10 @@ function resourceCard(key, label, value, primary, secondary = "") {
   </button>`;
 }
 
-function renderStats(){renderMarkup("stats", `<div class="stat-grid"><div class="card"><div class="label">Day</div><div class="value">${state.day}</div></div><div class="card"><div class="label">Time</div><div class="value">${colonyClock()}</div></div><div class="card"><div class="label">Population</div><div class="value">${totalPopulation()}</div></div><div class="card"><div class="label">Housing</div><div class="value">${getHousing()}</div></div><div class="card"><div class="label">Idle Workers</div><div class="value">${Math.max(0,totalPopulation()-totalAssignedWorkers())}</div></div><div class="card"><div class="label">Warehouses</div><div class="value">${state.warehouses}</div></div></div>`)}
+function renderStats(){renderMarkup("stats", `<div class="stat-grid"><div class="card"><div class="label">Population</div><div class="value">${totalPopulation()}</div></div><div class="card"><div class="label">Housing</div><div class="value">${getHousing()}</div></div><div class="card"><div class="label">Idle Workers</div><div class="value">${Math.max(0,totalPopulation()-totalAssignedWorkers())}</div></div><div class="card"><div class="label">Warehouses</div><div class="value">${state.warehouses}</div></div></div>`)}
 function renderRoles(){renderMarkup("rolesPanel", `<div class="roles-grid">${ROLES.map(role=>`<div class="role-card" ><button class="inspect-button" onclick="inspectRole('${role}')">${role}</button><div class="meta">${roleCount(role)} assigned</div><div class="role-controls"><button class="small" aria-label="Remove ${role}" onclick="shiftRole('${role}',-1)">-</button><button class="small" aria-label="Assign ${role}" onclick="shiftRole('${role}',1)">+</button></div></div>`).join("")}</div>`)}
 function buildCard(type){
-  const s=staffingInfo(); const p=hourlyProduction(); const ps = p.powerStatus || computePowerStatus();
+  const s=staffingInfo(); const p=productionPerSecond(); const ps = p.powerStatus || computePowerStatus();
   let workers=0,idle=0,cap=capacity(type), powered=0, unpowered=0;
   if(type==="farm"){workers=s.farmWorkers;idle=s.farmIdle; powered=workers}
   if(type==="mine"){workers=s.mineWorkers;idle=s.mineIdle; powered=ps.mine.powered; unpowered=ps.mine.unpowered}
@@ -376,14 +371,14 @@ function buildCard(type){
   if(type==="rec"||type==="hab"||type==="warehouse"||type==="solar"){workers=buildCount(type);idle=0;cap=buildCount(type); powered=workers}
   const c=buildCost(type);
   let output="";
-  if(type==="rec") output=`+${(state.recs*0.4).toFixed(2)} morale/hr`;
+  if(type==="rec") output=`+${(state.recs*REC_MORALE_PER_SECOND).toFixed(2)} morale/s`;
   else if(type==="hab") output=`+2 housing each`;
   else if(type==="warehouse") output=`+storage`;
   else if(type==="solar") output=`+${BUILDINGS.solar.powerGen} power each`;
-  else if(type==="smelter") output=`${(Math.min(powered, state.ore/2)*BUILDINGS.smelter.perWorkerHour*state.modifiers.smelter*moraleEfficiency()).toFixed(2)} metal/hr`;
-  else if(type==="mine") output=`${p.ore.toFixed(2)} ore/hr`;
-  else if(type==="farm") output=`${(workers*BUILDINGS[type].perWorkerHour*(type==="farm"?state.modifiers.farm:type==="mine"?state.modifiers.mine:type==="lab"?state.modifiers.lab:state.modifiers.water)*moraleEfficiency()).toFixed(2)} / hr`;
-  else output=`${(powered*BUILDINGS[type].perWorkerHour*(type==="farm"?state.modifiers.farm:type==="mine"?state.modifiers.mine:type==="lab"?state.modifiers.lab:state.modifiers.water)*moraleEfficiency()).toFixed(2)} / hr`;
+  else if(type==="smelter") output=`${(Math.min(powered, state.ore/2)*BUILDINGS.smelter.perWorkerSecond*state.modifiers.smelter*moraleEfficiency()).toFixed(2)} metal/s`;
+  else if(type==="mine") output=`${p.ore.toFixed(2)} ore/s`;
+  else if(type==="farm") output=`${(workers*BUILDINGS[type].perWorkerSecond*(type==="farm"?state.modifiers.farm:type==="mine"?state.modifiers.mine:type==="lab"?state.modifiers.lab:state.modifiers.water)*moraleEfficiency()).toFixed(2)}/s`;
+  else output=`${(powered*BUILDINGS[type].perWorkerSecond*(type==="farm"?state.modifiers.farm:type==="mine"?state.modifiers.mine:type==="lab"?state.modifiers.lab:state.modifiers.water)*moraleEfficiency()).toFixed(2)}/s`;
   const requirement = buildRequirement(type);
   let powerMeta = "";
   if (["smelter","lab"].includes(type)) {
@@ -432,7 +427,6 @@ for (const button of viewButtons) {
 }
 
 function renderAll() {
-  renderTimeBar();
   renderResources();
   switch (currentView) {
     case "overview":
@@ -451,7 +445,7 @@ function renderAll() {
       break;
   }
   document.getElementById("pauseBtn").textContent = state.paused ? "Resume" : "Pause";
-  document.getElementById("speedBtn").textContent = `Speed x${state.speed}`;
+  document.getElementById("speedBtn").textContent = `Speed ×${state.speed}`;
 }
 document.getElementById("pauseBtn").onclick=()=>{update();state.paused=!state.paused;saveState();renderAll()}
 document.getElementById("speedBtn").onclick=()=>{update();state.speed=state.speed===1?2:1;saveState();renderAll()}
