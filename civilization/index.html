@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Frontier Colony · Civilization playtest</title>
+<style>
+:root{color-scheme:dark;background:#10191e;color:#eef5ef;font:16px system-ui;--panel:#19272e;--line:#374b52;--accent:#b8efd1;--muted:#adbec6}
+*{box-sizing:border-box}body{max-width:1060px;margin:auto;padding:clamp(12px,3vw,32px)}h1,h2,h3,p{margin:0 0 10px}h1{font-size:clamp(2rem,6vw,3.75rem);letter-spacing:-.06em}h2{font-size:1.35rem}h3{font-size:1rem}p,small{color:var(--muted);line-height:1.4}button{min-height:44px;padding:8px 12px;border:1px solid #5a7a7d;border-radius:8px;background:#294047;color:inherit;font:inherit;cursor:pointer}button:disabled{opacity:.55;cursor:default}button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}select{min-height:44px;max-width:100%;background:#294047;color:inherit;border:1px solid #5a7a7d;border-radius:6px;padding:6px;font:inherit}.panel,.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}.stats,.layout,.places{display:grid;gap:10px}.stats{grid-template-columns:repeat(4,1fr);margin:18px 0}.stat strong,.stat small{display:block}.stat strong{font:700 1.2rem ui-monospace,monospace;color:var(--accent);margin:5px 0}.layout{grid-template-columns:1fr 1.2fr}.place{text-align:left;min-height:92px;background:linear-gradient(110deg,#24383d,#1b2d36)}.place[aria-pressed=true]{border-color:var(--accent)}.place small,.row small{display:block;margin-top:3px}.row{border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0}.route{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.note{color:var(--accent);margin-top:14px}.warning{color:#ffcb92}@media(max-width:650px){.stats{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.places{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><h1>Frontier Colony</h1><p>Grow Vesper’s landing settlement into a city and establish its first orbital trade route.</p></header>
+<section class="stats" id="stats" aria-label="Civilization resources"></section>
+<main class="layout">
+<section class="panel"><h2>Vesper system</h2><div class="places" id="places"></div><div id="route" class="route"></div></section>
+<section class="panel" id="operations" aria-label="Settlement operations"></section>
+</main>
+<p class="note" id="notice" role="status"></p>
+<script>
+const KEY = 'frontier-civilization-v1';
+const MAX_AWAY = 8 * 3600;
+const CARGO_TIME = 20;
+const STATION_CREW_SUPPLIES_PER_SECOND = 0.08;
+const SCENARIOS = {
+  food: {name:'Hydroponics', description:'Adds 0.18 supplies/s', base:8},
+  habitat: {name:'Residential block', description:'Adds 8 housing', base:10},
+  industry: {name:'Fabricator', description:'Uses 0.10 ore/s to make 0.22 materials/s', base:12}
+};
+
+function fresh() {
+  return {version:1, population:8, growth:0, food:18, materials:16, ore:6,
+    buildings:{food:1,habitat:1,industry:1}, station:false, stationFood:0,
+    route:'supplies', cargoTimer:0, last:Date.now()};
+}
+function load() {
+  try {
+    const data = JSON.parse(localStorage.getItem(KEY));
+    if (data?.version === 1) return data;
+  } catch {}
+  return fresh();
+}
+let state = load();
+let view = 'surface';
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+}
+const housing = () => state.buildings.habitat * 8;
+const stage = () => state.population >= 16 ? 'City' : 'Settlement';
+const round = (value, places = 1) => value.toFixed(places);
+function flows() {
+  return {
+    food:state.buildings.food*0.18-state.population*0.012,
+    ore:0.12,
+    industry:state.buildings.industry*0.10,
+    materials:state.buildings.industry*0.22
+  };
+}
+function launchReady() { return state.population >= 12 && state.materials >= 24; }
+function freight() {
+  if (state.route === 'ore' || state.route === 'supplies') {
+    const limit = state.route === 'ore' ? 2 : 5;
+    const load = Math.min(limit,Math.max(0,state.food-4),20-state.stationFood);
+    state.food -= load;
+    state.stationFood += load;
+  }
+}
+function step(seconds) {
+  const flow = flows();
+  state.food = Math.min(120, Math.max(0,state.food + flow.food*seconds));
+  state.ore += flow.ore*seconds;
+  const oreUsed = Math.min(state.ore,flow.industry*seconds);
+  state.ore -= oreUsed;
+  if (flow.industry) state.materials = Math.min(160,state.materials+flow.materials*oreUsed/flow.industry);
+  if (state.population < housing() && flow.food > 0 && state.food >= 8) {
+    state.growth += seconds;
+    if (state.growth >= 12) {
+      state.population += 1;
+      state.growth -= 12;
+    }
+  }
+  if (state.station) {
+    const staffedSeconds = Math.min(seconds,state.stationFood/STATION_CREW_SUPPLIES_PER_SECOND);
+    state.stationFood -= staffedSeconds*STATION_CREW_SUPPLIES_PER_SECOND;
+    const oreRate = state.route === 'ore' ? 0.48 : state.route === 'supplies' ? 0.24 : 0;
+    state.ore += oreRate*staffedSeconds;
+    state.cargoTimer += seconds;
+    if (state.cargoTimer >= CARGO_TIME) {
+      state.cargoTimer -= CARGO_TIME;
+      freight();
+    }
+  }
+  state.ore = Math.min(180,state.ore);
+}
+function update(now = Date.now()) {
+  let seconds = Math.max(0,Math.min(MAX_AWAY,(now-state.last)/1000));
+  state.last = now;
+  while (seconds > 0) {
+    const slice = Math.min(seconds,1);
+    step(slice);
+    seconds -= slice;
+  }
+}
+function cost(kind) { return SCENARIOS[kind].base + 4*(state.buildings[kind]-1); }
+function build(kind) {
+  update();
+  if (!Object.hasOwn(SCENARIOS,kind) || state.materials < cost(kind)) return;
+  state.materials -= cost(kind);
+  state.buildings[kind] += 1;
+  message(SCENARIOS[kind].name+' constructed.');
+  save();
+  render();
+}
+function launch() {
+  update();
+  if (state.station || !launchReady()) return;
+  state.materials -= 24;
+  state.station = true;
+  state.stationFood = 3;
+  message('Orbital Station launched with initial provisions.');
+  save();
+  render();
+}
+function setRoute(value) {
+  if (!['supplies','ore','suspended'].includes(value)) return;
+  update();
+  state.route = value;
+  save();
+  render();
+}
+function selectPlace(value) { view = value; render(); }
+function message(value) { document.getElementById('notice').textContent = value; }
+function show(id,html) {
+  const element = document.getElementById(id);
+  if (element.previous === html) return;
+  const focus = [...element.querySelectorAll('button,select')].indexOf(document.activeElement);
+  // Keep the native route picker intact while the player is using it.
+  if (document.activeElement?.tagName === 'SELECT' && element.contains(document.activeElement)) return;
+  element.innerHTML = html;
+  element.previous = html;
+  if (focus >= 0) element.querySelectorAll('button,select')[focus]?.focus({preventScroll:true});
+}
+function stat(name,value,detail) {
+  return `<div class="stat">${name}<strong>${value}</strong><small>${detail}</small></div>`;
+}
+function render() {
+  const flow = flows();
+  show('stats',stat('Population',state.population,`${housing()} housing`) +
+    stat('City supplies',round(state.food),`${flow.food >= 0 ? '+' : ''}${round(flow.food,2)}/s`) +
+    stat('Materials',round(state.materials),'Construction & launches') +
+    stat('Ore',round(state.ore),'Fabricator input'));
+  show('places',`<button class="place" onclick="selectPlace('surface')" aria-pressed="${view==='surface'}"><strong>Vesper Landing</strong><small>${stage()} · ${state.population} residents</small></button>
+    <button class="place" onclick="selectPlace('orbit')" aria-pressed="${view==='orbit'}"><strong>Orbital Station</strong><small>${state.station ? 'Mining outpost' : 'Potential mining site'}</small></button>`);
+  document.getElementById('route').hidden = !state.station;
+  show('route',`<h3>Orbital freight</h3><label for="priority">Route priority</label>
+    <select id="priority" onchange="setRoute(this.value)">
+    <option value="supplies" ${state.route==='supplies'?'selected':''}>Supplies first</option>
+    <option value="ore" ${state.route==='ore'?'selected':''}>Ore first</option>
+    <option value="suspended" ${state.route==='suspended'?'selected':''}>Suspend route</option>
+    </select><p>${state.route === 'suspended' ? 'Freight suspended' : `Next supply shipment in ${Math.ceil(CARGO_TIME-state.cargoTimer)}s`}</p>`);
+  if(view==='surface'){
+    const growth = state.population>=housing()?'Housing full':flow.food<=0?'Growth stalled · increase supplies':state.food<8?'Growth paused · restore supplies':'Population growing';
+    show('operations',`<h2>Vesper Landing</h2><p>${growth}</p>`+
+      Object.entries(SCENARIOS).map(([kind,item])=>`<div class="row"><div><strong>${item.name} · ${state.buildings[kind]}</strong><small>${item.description}</small></div><button onclick="build('${kind}')" ${state.materials<cost(kind)?'disabled':''}>Build · ${cost(kind)} materials</button></div>`).join(''));
+  } else if (!state.station) {
+    show('operations',`<h2>Orbital Station</h2><p>Launch a mining station that trades ore for supplies from Vesper Landing.</p><p>Requires 12 residents and 24 materials.</p><button onclick="launch()" ${launchReady()?'':'disabled'}>Launch station</button>`);
+  } else {
+    show('operations',`<h2>Orbital Station</h2>
+      <p class="${state.stationFood<=0?'warning':''}">${state.stationFood>0?'Crew supplied':'Crew out of supplies · mining stopped'} · ${round(state.stationFood)} / 20 supplies</p>
+      <p>Supplies first sends up to 5 supplies every 20s and brings home 0.24 ore/s. Ore first sends up to 2 supplies and brings home 0.48 ore/s while the crew is supplied.</p>`);
+  }
+}
+const away = (Date.now()-state.last)/1000;
+const before = {...state};
+update();
+if (away >= 10) message(`While away: ${state.population-before.population} new residents, ${round(state.materials-before.materials)} materials and ${round(state.ore-before.ore)} ore net change.`);
+render();
+save();
+setInterval(()=>{update();render();},350);
+setInterval(save,3000);
+addEventListener('pagehide',()=>{update();save();});
+</script>
+</body>
+</html>
