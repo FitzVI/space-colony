@@ -6,11 +6,12 @@
 <style>
 :root{color-scheme:dark;background:#11191c;color:#e6f0ec;font:16px system-ui;--line:#34484b;--mint:#aee9cb;--warn:#ffce91}
 *{box-sizing:border-box}body{margin:auto;max-width:1100px;padding:20px}h1,h2,h3,p{margin:0 0 10px}h1{font-size:clamp(1.8rem,5vw,3rem);letter-spacing:-.05em}h2{font-size:1.2rem}h3{font-size:1rem}p,small{color:#abbec0}button{font:inherit;color:inherit;background:#23363b;border:1px solid #4b686a;border-radius:8px;padding:10px;min-height:44px;cursor:pointer}button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}button:disabled{opacity:.55;cursor:default}.shell{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;margin-top:16px}.panel,.resource{background:#192629;border:1px solid var(--line);border-radius:12px;padding:14px}#resources{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}.resource strong,.resource small{display:block}.resource strong{font:700 1.15rem ui-monospace,monospace;margin:4px 0;color:var(--mint)}.negative{color:var(--warn)!important}.sector{display:block;width:100%;text-align:left;margin:8px 0;min-height:76px;background:repeating-linear-gradient(145deg,#1f3033,#1f3033 19px,#24383a 20px,#24383a 21px)}.sector[aria-pressed=true]{border-color:var(--mint)}.sector small{display:block;margin-top:4px}.rows{display:grid;gap:8px}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.row small{display:block;margin-top:3px}.row button{flex:none}.research{margin-top:14px}.research button + button{margin-left:6px}.notes{margin-top:14px;color:var(--mint)}@media(max-width:650px){body{padding:12px}.shell{grid-template-columns:1fr}#resources{grid-template-columns:repeat(2,1fr)}}
+#map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.sector{margin:0;min-height:90px;padding:7px;font-size:.83rem;overflow-wrap:anywhere}.sector small{font-size:.7rem}.sector.ore{background:#4b392f}.sector.water{background:#223f52}.sector.food{background:#293e33}.sector.research{background:#39354d;margin:0}.sector.owned{box-shadow:inset 0 -3px var(--mint)}.sector[aria-pressed=true]{outline:2px solid var(--mint);outline-offset:-2px}#mapAction{margin-top:12px}.research{margin-top:14px}
 </style>
 <header><h1>Frontier Colony</h1><p>Build a settlement on Vesper and extend it across the surface.</p></header>
 <section id="resources" aria-label="Colony resources"></section>
 <main class="shell">
-<section class="panel"><h2>Surface survey</h2><div id="map"></div></section>
+<section class="panel"><h2>Surface map</h2><div id="map" aria-label="Vesper sectors"></div><div id="mapAction"></div></section>
 <section class="panel"><div id="district"></div></section>
 </main>
 <section class="panel research"><h2>Research</h2><div id="research"></div></section>
@@ -18,10 +19,18 @@
 <script>
 const SAVE_KEY = 'frontier-colony-outpost-v1';
 const sectors = [
-  {name:'Landing Basin', detail:'Founding settlement', modules:['array','collector','greenhouse','lab']},
-  {name:'Basalt Ridge', detail:'Ore field · Establish a mining outpost', modules:['array','extractor']},
-  {name:'Ice Shelf', detail:'Ice deposit · Establish a water outpost', modules:['array','collector']}
+  {name:'Landing Basin', resource:'food'},
+  {name:'Basalt Ridge', resource:'ore'},
+  {name:'Ice Shelf', resource:'water'},
+  {name:'Echo Crater', resource:'research'},
+  {name:'Copper Flats', resource:'ore'},
+  {name:'Frost Valley', resource:'water'},
+  {name:'Sheltered Plain', resource:'food'},
+  {name:'Glass Plateau', resource:'research'},
+  {name:'Iron Verge', resource:'ore'}
 ];
+const terrainBonus = {food:'Greenhouse yield',ore:'Extractor output',water:'Water output',research:'Lab output'};
+const starterModules = {array:1,collector:1,greenhouse:1};
 const buildings = {
   array:{name:'Solar Array', cost:8, detail:'+3 local power'},
   collector:{name:'Water Collector', cost:5, detail:'+0.14 water/s · uses 1 power'},
@@ -30,25 +39,34 @@ const buildings = {
   extractor:{name:'Ore Extractor', cost:6, detail:'+0.24 ore/s · uses 2 power'}
 };
 const research = {
-  survey:{name:'Surface Survey',cost:4,detail:'Open Basalt Ridge for settlement.'},
-  transport:{name:'Ice Survey',cost:8,detail:'Open the Ice Shelf. Requires Surface Survey.'}
+  extraction:{name:'Extraction Tools',cost:4,detail:'+25% extractor output'},
+  recycling:{name:'Water Recovery',cost:6,detail:'Greenhouses use 25% less water'}
 };
 function freshState() {
-  return {ore:18,water:12,food:12,research:0,claimed:[true,false,false],
-    modules:[{array:1,collector:1,greenhouse:1},{},{}], completed:{}, target:null, last:Date.now()};
+  return {ore:18,water:12,food:12,research:0,claimed:sectors.map(() => false),
+    modules:sectors.map(() => ({})), completed:{}, target:null, last:Date.now()};
 }
 function load() {
-  try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || freshState(); }
-  catch { return freshState(); }
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!saved) return freshState();
+    saved.claimed = sectors.map((_, index) => Boolean(saved.claimed[index]));
+    saved.modules = sectors.map((_, index) => saved.modules[index] || {});
+    if (!research[saved.target]) saved.target = null;
+    return saved;
+  } catch { return freshState(); }
 }
 let state = load();
-let selected = 0;
+let selected = Math.max(0, state.claimed.indexOf(true));
+function hasColony() { return state.claimed.includes(true); }
+function waterPerGreenhouse() { return state.completed.recycling ? 0.06 : 0.08; }
 function save() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
 }
 function rates() {
-  const result = {ore:0.12, water:0, food:-0.04, research:0, power:[], greenhouse:0};
+  const result = {ore:0.12, water:0, food:-0.04, research:0, power:[], greenhouse:0, greenhousesWater:0, greenhousesFood:0};
   for (const [index, modules] of state.modules.entries()) {
+    const terrain = sectors[index].resource;
     let power = (modules.array || 0) * 3;
     const supply = power;
     const active = {};
@@ -56,20 +74,25 @@ function rates() {
       const running = Math.min(modules[type] || 0, Math.floor(power / use));
       active[type] = running;
       power -= running * use;
-      if (type === 'collector') result.water += running * rate;
-      if (type === 'greenhouse') result.greenhouse += running;
-      if (type === 'extractor') result.ore += running * rate;
-      if (type === 'lab') result.research += running * rate;
+      if (type === 'collector') result.water += running * rate * (terrain === "water" ? 1.5 : 1);
+      if (type === 'greenhouse') {
+        result.greenhouse += running;
+        result.greenhousesWater += running * waterPerGreenhouse();
+        result.greenhousesFood += running * 0.12 * (terrain === "food" ? 1.5 : 1);
+      }
+      if (type === 'extractor') result.ore += running * rate * (terrain === "ore" ? 1.5 : 1) * (state.completed.extraction ? 1.25 : 1);
+      if (type === 'lab') result.research += running * rate * (terrain === "research" ? 1.5 : 1);
     }
     result.power.push({supply,free:power,active});
   }
   return result;
 }
 function advance(seconds) {
+  if (!hasColony()) return;
   const flow = rates();
-  const waterUsed = Math.min(state.water + flow.water * seconds, flow.greenhouse * 0.08 * seconds);
+  const waterUsed = Math.min(state.water + flow.water * seconds, flow.greenhousesWater * seconds);
   state.water = Math.min(100, state.water + flow.water * seconds - waterUsed);
-  state.food = Math.min(100, Math.max(0, state.food + waterUsed * 1.5 + flow.food * seconds));
+  state.food = Math.min(100, Math.max(0, state.food + (flow.greenhousesWater ? waterUsed / flow.greenhousesWater * flow.greenhousesFood : 0) + flow.food * seconds));
   state.ore = Math.min(120, state.ore + flow.ore * seconds);
   state.research += flow.research * seconds;
   if (state.target && state.research >= research[state.target].cost) {
@@ -85,15 +108,18 @@ function update() {
   state.last = now;
 }
 function message(value) { document.getElementById('notice').textContent = value; }
-function surveyed(index) {
-  return index === 0 || (index === 1 ? state.completed.survey : state.completed.transport);
+function bordersColony(index) {
+  const row = Math.floor(index / 3);
+  const column = index % 3;
+  return state.claimed.some((claimed, other) => claimed &&
+    Math.abs(Math.floor(other / 3) - row) + Math.abs(other % 3 - column) === 1);
 }
-function claimCost(index) { return index === 1 ? 12 : 18; }
+function claimCost() { return 12; }
 function buildCost(type) { return buildings[type].cost + 3 * (state.modules[selected][type] || 0); }
 function build(type) {
   update();
   const cost = buildCost(type);
-  if (!state.claimed[selected] || !sectors[selected].modules.includes(type) || state.ore < cost) return;
+  if (!state.claimed[selected] || !Object.hasOwn(buildings, type) || state.ore < cost) return;
   state.ore -= cost;
   state.modules[selected][type] = (state.modules[selected][type] || 0) + 1;
   message(buildings[type].name + ' constructed.');
@@ -102,17 +128,23 @@ function build(type) {
 }
 function claim() {
   update();
-  const cost = claimCost(selected);
-  if (state.claimed[selected] || !surveyed(selected) || state.ore < cost) return;
-  state.ore -= cost;
+  if (state.claimed[selected]) return;
+  if (!hasColony()) {
+    state.modules[selected] = {...starterModules};
+    message("Landed at " + sectors[selected].name + ".");
+  } else {
+    const cost = claimCost();
+    if (!bordersColony(selected) || state.ore < cost) return;
+    state.ore -= cost;
+    message(sectors[selected].name + ' established. Build a Solar Array to power the site.');
+  }
   state.claimed[selected] = true;
-  message(sectors[selected].name + ' established. Build a Solar Array to power the site.');
   save();
   render();
 }
 function startResearch(key) {
   update();
-  if (state.completed[key] || state.target || (key === 'transport' && !state.completed.survey)) return;
+  if (state.completed[key] || state.target) return;
   state.target = key;
   message(research[key].name + ' queued.');
   save();
@@ -128,31 +160,35 @@ function markup(id, html) {
 }
 function render() {
   const flow = rates();
-  const waterDemand = flow.greenhouse * 0.08;
+  const waterDemand = flow.greenhousesWater;
   const waterToFood = state.water > 0 ? waterDemand : Math.min(flow.water,waterDemand);
-  const balances = {ore:flow.ore,water:flow.water-waterDemand,food:flow.food+waterToFood*1.5,research:flow.research};
+  const balances = {ore:flow.ore,water:flow.water-waterDemand,food:flow.food+(waterDemand ? waterToFood/waterDemand*flow.greenhousesFood : 0),research:flow.research};
   markup('resources', Object.keys(balances).map(key => {
-    const rate = balances[key];
+    const rate = hasColony() ? balances[key] : 0;
     return `<div class="resource">${key[0].toUpperCase()+key.slice(1)}<strong>${state[key].toFixed(1)}</strong><small class="${rate < 0 ? 'negative' : ''}">${rate >= 0 ? '+' : '−'}${Math.abs(rate).toFixed(2)}/s</small></div>`;
   }).join(''));
-  markup('map',sectors.map((sector,index) => `<button class="sector" onclick="selectSector(${index})" aria-pressed="${selected===index}"><strong>${sector.name}</strong><small>${sector.detail}</small><small>${state.claimed[index] ? 'Settled' : surveyed(index) ? 'Available to settle' : 'Survey required'}</small></button>`).join(''));
   const sector = sectors[selected];
+  const landed = hasColony();
+  const claimable = bordersColony(selected);
+  markup('map', sectors.map((site,index) => `<button class="sector ${site.resource}${state.claimed[index] ? ' owned' : ''}" onclick="selectSector(${index})" aria-pressed="${selected===index}"><strong>${site.name}</strong><small>${terrainBonus[site.resource]} +50%</small><small>${state.claimed[index] ? 'Settled' : landed && bordersColony(index) ? 'Available' : ''}</small></button>`).join(''));
+  const canLand = !landed || (claimable && state.ore >= claimCost());
+  markup('mapAction', state.claimed[selected] ? '' : `<button onclick="claim()" ${canLand ? '' : 'disabled'}>${landed ? `Claim ${sector.name} · ${claimCost()} ore` : `Land at ${sector.name}`}</button>${landed && !claimable ? '<p>Claim a neighboring sector to reach this site.</p>' : ''}`);
   const power = flow.power[selected];
   const district = state.claimed[selected]
     ? `<p>Local power ${power.supply-power.free} / ${power.supply} in use · ${power.free} spare</p>
        ${flow.greenhouse && state.water <= 0 && flow.water < waterDemand ? '<p class="negative">Greenhouse limited by water supply.</p>' : ''}
-       <div class="rows">${sector.modules.map(type => `<div class="row"><div><strong>${buildings[type].name} · ${state.modules[selected][type] || 0}</strong><small>${buildings[type].detail}</small>${type !== "array" && power.active[type] < (state.modules[selected][type] || 0) ? `<small class="negative">${(state.modules[selected][type] || 0) - power.active[type]} offline · needs power</small>` : ""}</div><button onclick="build('${type}')" ${state.ore < buildCost(type) ? 'disabled' : ''}>Build · ${buildCost(type)} ore</button></div>`).join('')}</div>`
-    : `<p>${surveyed(selected) ? 'Establish an outpost and connect its production to the colony stockpile.' : 'Complete its survey to establish an outpost here.'}</p><button onclick="claim()" ${!surveyed(selected) || state.ore < claimCost(selected) ? 'disabled' : ''}>Settle · ${claimCost(selected)} ore</button>`;
+       <div class="rows">${Object.keys(buildings).map(type => `<div class="row"><div><strong>${buildings[type].name} · ${state.modules[selected][type] || 0}</strong><small>${buildings[type].detail}</small>${type !== "array" && power.active[type] < (state.modules[selected][type] || 0) ? `<small class="negative">${(state.modules[selected][type] || 0) - power.active[type]} offline · needs power</small>` : ""}</div><button onclick="build('${type}')" ${state.ore < buildCost(type) ? 'disabled' : ''}>Build · ${buildCost(type)} ore</button></div>`).join('')}</div>`
+    : `<p>${terrainBonus[sector.resource]} +50%. ${landed ? 'Claim this site on the map to open its production menu.' : 'Pick a landing site on the map to begin.'}</p>`;
   markup('district', `<h2>${sector.name}</h2>${district}`);
   const target = state.target && research[state.target];
-  markup('research',`<p>${target ? `${target.name} · ${state.research.toFixed(1)} / ${target.cost} research${flow.research ? '' : ' · Lab needs power'}` : 'A powered Survey Lab earns research. Surface Survey opens Basalt Ridge, then Ice Survey opens the Ice Shelf.'}</p>` +
-    Object.entries(research).map(([key,item]) => `<button onclick="startResearch('${key}')" title="${item.detail}" ${state.completed[key] || state.target || (key === 'transport' && !state.completed.survey) ? 'disabled' : ''}>${item.name} · ${state.completed[key] ? 'Done' : item.cost + ' research'}</button>`).join(''));
+  markup('research',`<p>${target ? `${target.name} · ${state.research.toFixed(1)} / ${target.cost} research${flow.research ? '' : ' · Lab needs power'}` : 'A powered Survey Lab earns research for production upgrades.'}</p>` +
+    Object.entries(research).map(([key,item]) => `<button onclick="startResearch('${key}')" title="${item.detail}" ${!landed || state.completed[key] || state.target ? 'disabled' : ''}>${item.name} · ${state.completed[key] ? 'Done' : item.cost + ' research'}</button>`).join(''));
 }
 function selectSector(index) { selected = index; render(); }
 const absence = (Date.now() - state.last) / 1000;
 const beforeOre = state.ore;
 update();
-if (absence >= 10) message(`While you were away, the colony gathered ${(state.ore-beforeOre).toFixed(1)} ore.`);
+if (hasColony() && absence >= 10) message(`While you were away, the colony gathered ${(state.ore-beforeOre).toFixed(1)} ore.`);
 render();
 save();
 setInterval(() => { update(); render(); }, 300);
