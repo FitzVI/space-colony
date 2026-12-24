@@ -5,18 +5,114 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Frontier Colony · Civilization playtest</title>
 <style>
-:root{color-scheme:dark;background:#10191e;color:#eef5ef;font:16px system-ui;--panel:#19272e;--line:#374b52;--accent:#b8efd1;--muted:#adbec6}
-*{box-sizing:border-box}body{max-width:1060px;margin:auto;padding:clamp(12px,3vw,32px)}h1,h2,h3,p{margin:0 0 10px}h1{font-size:clamp(2rem,6vw,3.75rem);letter-spacing:-.06em}h2{font-size:1.35rem}h3{font-size:1rem}p,small{color:var(--muted);line-height:1.4}button{min-height:44px;padding:8px 12px;border:1px solid #5a7a7d;border-radius:8px;background:#294047;color:inherit;font:inherit;cursor:pointer}button:disabled{opacity:.55;cursor:default}button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}select{min-height:44px;max-width:100%;background:#294047;color:inherit;border:1px solid #5a7a7d;border-radius:6px;padding:6px;font:inherit}.panel,.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}.stats,.layout,.places{display:grid;gap:10px}.stats{grid-template-columns:repeat(4,1fr);margin:18px 0}.stat strong,.stat small{display:block}.stat strong{font:700 1.2rem ui-monospace,monospace;color:var(--accent);margin:5px 0}.layout{grid-template-columns:1fr 1.2fr}.place{text-align:left;min-height:92px;background:linear-gradient(110deg,#24383d,#1b2d36)}.place[aria-pressed=true]{border-color:var(--accent)}.place small,.row small{display:block;margin-top:3px}.row{border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0}.route{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.note{color:var(--accent);margin-top:14px}.warning{color:#ffcb92}@media(max-width:650px){.stats{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.places{grid-template-columns:repeat(2,minmax(0,1fr))}}
+:root {
+  color-scheme: dark;
+  background: #141b21;
+  color: #eef4ee;
+  font: 16px system-ui, sans-serif;
+  --ink: #151e24;
+  --line: #43545d;
+  --accent: #c6eb9e;
+  --muted: #b9c7c7;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(1.25rem, 4vw, 1.85rem); }
+h2 { font-size: 1.2rem; }
+p, small { color: var(--muted); line-height: 1.4; }
+button, select { min-height: 44px; font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.hud { position: sticky; top: 0; z-index: 2; background: #151e24; border-bottom: 1px solid var(--line); }
+.hud-inner { max-width: 1024px; margin: auto; padding: 9px 14px; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 7px; }
+.stat { min-width: 0; line-height: 1.15; font-size: .75rem; }
+.stat strong { display: block; font: 700 .98rem ui-monospace, monospace; color: var(--accent); margin-top: 2px; }
+.stat small { display: block; font-size: .67rem; }
+main { max-width: 1024px; padding: 12px 12px 92px; margin: auto; }
+.map {
+  position: relative;
+  min-height: min(68dvh, 630px);
+  padding: 16px clamp(9px, 3vw, 28px) 22px;
+  overflow: hidden;
+  border: 1px solid #957359;
+  background:
+    radial-gradient(ellipse at 4% 89%, #ad79514d 0 16%, transparent 17%),
+    radial-gradient(ellipse at 96% 4%, #392c2b66 0 18%, transparent 19%),
+    repeating-linear-gradient(25deg, #8b644014 0 5px, #3d2a2517 6px 12px),
+    #705141;
+}
+.map h2 { font: 750 1.05rem system-ui; color: #fff1db; }
+.map p { color: #fff1db; font-size: .79rem; margin-top: 3px; }
+.settlement-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 730px;
+  margin: 18px auto 0;
+}
+.plot {
+  min-width: 0;
+  min-height: 58px;
+  aspect-ratio: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  border: 1px solid #b6886840;
+  background: #30232132;
+}
+.plot.structure { background: #272b2c; color: #f4eedc; border-color: #c4a180; border-radius: 4px; padding: 4px; }
+.plot.structure[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.plot-label { font-size: clamp(.58rem, 1.45vw, .76rem); overflow-wrap: anywhere; }
+.sprite { display: block; width: clamp(21px, 6vw, 49px); aspect-ratio: 1.4; }
+.sprite.food { border-radius: 45% 45% 12% 12%; border: 2px solid #d1e6b6; background: repeating-linear-gradient(90deg,#69a273 0 5px,#416b57 6px 9px); box-shadow: 0 3px #263f34; }
+.sprite.habitat { border: 2px solid #e6d3ac; background: repeating-linear-gradient(90deg,#426170 0 4px,#a9c4ce 5px 7px); box-shadow: 0 3px #84684e; border-radius: 3px; }
+.sprite.industry { border: 2px solid #f0ac69; background: repeating-linear-gradient(135deg,#675650 0 4px,#b07958 5px 8px); box-shadow: 0 3px #47352e; }
+.sprite.lander { clip-path: polygon(10% 20%,30% 20%,43% 0,57% 0,70% 20%,90% 20%,100% 83%,0 83%); background: #c8d3cf; }
+.system { background: radial-gradient(circle at 40% 76%,#273c51,#151f30 58%,#101721); border-color: var(--line); }
+.orbit-track { display: flex; justify-content: space-around; align-items: center; gap: 10px; min-height: 240px; }
+.destination { display: grid; justify-items: center; gap: 8px; padding: 8px; border: 1px solid transparent; background: transparent; }
+.destination[aria-pressed=true] { border-color: var(--accent); }
+.world { display: block; width: clamp(65px,22vw,150px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 36% 25%,#d1ac78,#80513f 62%,#483341); }
+.station { display: block; width: clamp(55px,15vw,100px); height: 24px; border: 3px solid #a7bcd8; background: repeating-linear-gradient(90deg,#4b77a6 0 9px,#263d61 10px 12px); }
+.toolbar { position: fixed; z-index: 4; inset: auto 0 0; display: flex; justify-content: center; gap: 5px; padding: 8px 8px max(8px,env(safe-area-inset-bottom)); background: var(--ink); border-top: 1px solid var(--line); }
+.toolbar button, .sheet button, select { border: 1px solid #58717b; border-radius: 6px; padding: 8px 10px; background: #273841; }
+.toolbar button[aria-pressed=true] { color: #1b281b; background: var(--accent); }
+.sheet { position: fixed; z-index: 3; left: 50%; bottom: calc(68px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(620px,calc(100% - 20px)); max-height: 49dvh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--ink); }
+.sheet-heading, .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.row { flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); margin-top: 6px; }
+.row small { display: block; }
+.sheet p { margin: 6px 0; }
+.note { color: var(--accent); font-size: .83rem; margin-top: 8px; }
+.warning { color: #ffcb92; }
+@media(max-width:560px) {
+  .settlement-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
+  .toolbar button { flex: 1 1 0; font-size: .8rem; padding-inline: 4px; }
+  .stat small { font-size: .6rem; }
+}
 </style>
 </head>
 <body>
-<header><h1>Frontier Colony</h1><p>Grow Vesper’s landing settlement into a city and establish its first orbital trade route.</p></header>
-<section class="stats" id="stats" aria-label="Civilization resources"></section>
-<main class="layout">
-<section class="panel"><h2>Vesper system</h2><div class="places" id="places"></div><div id="route" class="route"></div></section>
-<section class="panel" id="operations" aria-label="Settlement operations"></section>
+<header class="hud"><div class="hud-inner"><h1>Frontier Colony</h1><section class="stats" id="stats" aria-label="Civilization resources"></section></div></header>
+<main>
+  <section id="surface" class="map" aria-label="Vesper Landing map"><h2>Vesper Landing</h2><p id="settlementStatus"></p><div id="plots" class="settlement-grid"></div></section>
+  <section id="system" class="map system" aria-label="Vesper system map" hidden><h2>Vesper system</h2><div class="orbit-track" id="places"></div></section>
+  <p class="note" id="notice" role="status"></p>
 </main>
-<p class="note" id="notice" role="status"></p>
+<aside id="sheet" class="sheet" aria-labelledby="panelTitle" hidden>
+  <div class="sheet-heading"><h2 id="panelTitle">Production</h2><button onclick="openPanel(null)">Close</button></div>
+  <div id="operations"></div><div id="route" hidden></div>
+</aside>
+<nav class="toolbar" aria-label="Colony controls">
+  <button id="surfaceButton" onclick="selectPlace('surface')">Colony</button>
+  <button id="productionButton" onclick="openPanel('production')">Production</button>
+  <button id="systemButton" onclick="selectPlace('orbit')">System map</button>
+  <button id="freightButton" onclick="openPanel('freight')">Freight</button>
+</nav>
 <script>
 const KEY = 'frontier-civilization-v1';
 const MAX_AWAY = 8 * 3600;
@@ -42,6 +138,8 @@ function load() {
 }
 let state = load();
 let view = 'surface';
+let panel = null;
+let inspectedBuilding = null;
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
 }
@@ -128,7 +226,30 @@ function setRoute(value) {
   save();
   render();
 }
-function selectPlace(value) { view = value; render(); }
+function selectPlace(value) {
+  view = value;
+  openPanel(null);
+}
+function openPanel(value, building = null) {
+  panel = value;
+  inspectedBuilding = building;
+  render();
+}
+function inspectStation() { openPanel('station'); }
+function renderColonyMap() {
+  const modules = ['lander'];
+  for (let i = 0; i < Math.max(...Object.values(state.buildings)); i++) {
+    for (const kind of Object.keys(SCENARIOS)) {
+      if (i < state.buildings[kind]) modules.push(kind);
+    }
+  }
+  const plots = modules.map(kind => {
+    const label = SCENARIOS[kind]?.name ?? 'Lander';
+    return `<button class="plot structure" onclick="openPanel('production', '${kind}')" aria-pressed="${panel==='production' && inspectedBuilding===kind}"><span class="sprite ${kind}" aria-hidden="true"></span><span class="plot-label">${label}</span></button>`;
+  });
+  while (plots.length < 24) plots.push('<span class="plot" aria-hidden="true"></span>');
+  show('plots',plots.join(''));
+}
 function message(value) { document.getElementById('notice').textContent = value; }
 function show(id,html) {
   const element = document.getElementById(id);
@@ -149,26 +270,51 @@ function render() {
     stat('City supplies',round(state.food),`${flow.food >= 0 ? '+' : ''}${round(flow.food,2)}/s`) +
     stat('Materials',round(state.materials),'Construction & launches') +
     stat('Ore',round(state.ore),'Fabricator input'));
-  show('places',`<button class="place" onclick="selectPlace('surface')" aria-pressed="${view==='surface'}"><strong>Vesper Landing</strong><small>${stage()} · ${state.population} residents</small></button>
-    <button class="place" onclick="selectPlace('orbit')" aria-pressed="${view==='orbit'}"><strong>Orbital Station</strong><small>${state.station ? 'Mining outpost' : 'Potential mining site'}</small></button>`);
-  document.getElementById('route').hidden = !state.station;
-  show('route',`<h3>Orbital freight</h3><label for="priority">Route priority</label>
+  const onSurface = view === 'surface';
+  document.getElementById('surface').hidden = !onSurface;
+  document.getElementById('system').hidden = onSurface;
+  document.getElementById('sheet').hidden = !panel;
+  document.getElementById('surfaceButton').setAttribute('aria-pressed',String(onSurface));
+  document.getElementById('systemButton').setAttribute('aria-pressed',String(!onSurface));
+  document.getElementById('productionButton').setAttribute('aria-pressed',String(panel==='production'));
+  document.getElementById('freightButton').setAttribute('aria-pressed',String(panel==='freight'));
+  const growth = state.population>=housing() ? 'Housing full' : flow.food<=0 ? 'Growth stalled · increase supplies' : state.food<8 ? 'Growth paused · restore supplies' : 'Population growing';
+  show('settlementStatus', `${stage()} · ${growth}`);
+  if (onSurface) renderColonyMap();
+  if (!onSurface) show('places', `<button class="destination" onclick="selectPlace('surface')"><span class="world" aria-hidden="true"></span><strong>Vesper Landing</strong><small>${stage()} · ${state.population} residents</small></button>
+    <button class="destination" onclick="inspectStation()" aria-pressed="${panel==='station'}"><span class="station" aria-hidden="true"></span><strong>Orbital Station</strong><small>${state.station ? 'Mining outpost' : 'Launch site'}</small></button>`);
+  if (!panel) return;
+  const title = panel==='production' ? 'Production' : panel==='freight' ? 'Orbital freight' : 'Orbital Station';
+  show('panelTitle',title);
+  document.getElementById('route').hidden = panel !== 'freight' || !state.station;
+  if (panel === 'production') {
+    const order = Object.keys(SCENARIOS);
+    if (order.includes(inspectedBuilding)) {
+      order.splice(order.indexOf(inspectedBuilding),1);
+      order.unshift(inspectedBuilding);
+    }
+    show('operations',`<p>${growth}</p>`+order.map(kind=>{
+      const item = SCENARIOS[kind];
+      return `<div class="row"><div><strong>${item.name} · ${state.buildings[kind]}</strong><small>${item.description}</small></div><button onclick="build('${kind}')" ${state.materials<cost(kind)?'disabled':''}>Build · ${cost(kind)} materials</button></div>`;
+    }).join(''));
+    return;
+  }
+  if (panel === 'station' && !state.station) {
+    show('operations',`<p>Launch a mining station that trades ore for supplies from Vesper Landing.</p><p>Requires 12 residents and 24 materials.</p><button onclick="launch()" ${launchReady()?'':'disabled'}>Launch station</button>`);
+    return;
+  }
+  if (!state.station) {
+    show('operations','<p>Launch the Orbital Station from the system map to open freight.</p>');
+    return;
+  }
+  show('operations',`<p class="${state.stationFood<=0?'warning':''}">${state.stationFood>0?'Crew supplied':'Crew out of supplies · mining stopped'} · ${round(state.stationFood)} / 20 supplies</p><p>Supplies first sends up to 5 supplies every 20s and brings home 0.24 ore/s. Ore first sends up to 2 supplies and brings home 0.48 ore/s while the crew is supplied.</p>`);
+  if (panel === 'freight') show('route',`<label for="priority">Route priority</label>
     <select id="priority" onchange="setRoute(this.value)">
     <option value="supplies" ${state.route==='supplies'?'selected':''}>Supplies first</option>
     <option value="ore" ${state.route==='ore'?'selected':''}>Ore first</option>
     <option value="suspended" ${state.route==='suspended'?'selected':''}>Suspend route</option>
     </select><p>${state.route === 'suspended' ? 'Freight suspended' : `Next supply shipment in ${Math.ceil(CARGO_TIME-state.cargoTimer)}s`}</p>`);
-  if(view==='surface'){
-    const growth = state.population>=housing()?'Housing full':flow.food<=0?'Growth stalled · increase supplies':state.food<8?'Growth paused · restore supplies':'Population growing';
-    show('operations',`<h2>Vesper Landing</h2><p>${growth}</p>`+
-      Object.entries(SCENARIOS).map(([kind,item])=>`<div class="row"><div><strong>${item.name} · ${state.buildings[kind]}</strong><small>${item.description}</small></div><button onclick="build('${kind}')" ${state.materials<cost(kind)?'disabled':''}>Build · ${cost(kind)} materials</button></div>`).join(''));
-  } else if (!state.station) {
-    show('operations',`<h2>Orbital Station</h2><p>Launch a mining station that trades ore for supplies from Vesper Landing.</p><p>Requires 12 residents and 24 materials.</p><button onclick="launch()" ${launchReady()?'':'disabled'}>Launch station</button>`);
-  } else {
-    show('operations',`<h2>Orbital Station</h2>
-      <p class="${state.stationFood<=0?'warning':''}">${state.stationFood>0?'Crew supplied':'Crew out of supplies · mining stopped'} · ${round(state.stationFood)} / 20 supplies</p>
-      <p>Supplies first sends up to 5 supplies every 20s and brings home 0.24 ore/s. Ore first sends up to 2 supplies and brings home 0.48 ore/s while the crew is supplied.</p>`);
-  }
+
 }
 const away = (Date.now()-state.last)/1000;
 const before = {...state};
