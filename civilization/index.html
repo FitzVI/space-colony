@@ -47,32 +47,30 @@ main { max-width: 1024px; padding: 12px 12px 92px; margin: auto; }
 }
 .map h2 { font: 750 1.05rem system-ui; color: #fff1db; }
 .map p { color: #fff1db; font-size: .79rem; margin-top: 3px; }
-.settlement-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px;
-  max-width: 730px;
-  margin: 18px auto 0;
-}
-.plot {
-  min-width: 0;
-  min-height: 58px;
-  aspect-ratio: 1;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 4px;
-  border: 1px solid #b6886840;
-  background: #30232132;
-}
-.plot.structure { background: #272b2c; color: #f4eedc; border-color: #c4a180; border-radius: 4px; padding: 4px; }
-.plot.structure[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.plot-label { font-size: clamp(.58rem, 1.45vw, .76rem); overflow-wrap: anywhere; }
-.sprite { display: block; width: clamp(21px, 6vw, 49px); aspect-ratio: 1.4; }
-.sprite.food { border-radius: 45% 45% 12% 12%; border: 2px solid #d1e6b6; background: repeating-linear-gradient(90deg,#69a273 0 5px,#416b57 6px 9px); box-shadow: 0 3px #263f34; }
-.sprite.habitat { border: 2px solid #e6d3ac; background: repeating-linear-gradient(90deg,#426170 0 4px,#a9c4ce 5px 7px); box-shadow: 0 3px #84684e; border-radius: 3px; }
-.sprite.industry { border: 2px solid #f0ac69; background: repeating-linear-gradient(135deg,#675650 0 4px,#b07958 5px 8px); box-shadow: 0 3px #47352e; }
-.sprite.lander { clip-path: polygon(10% 20%,30% 20%,43% 0,57% 0,70% 20%,90% 20%,100% 83%,0 83%); background: #c8d3cf; }
+.surface-map { padding: 0; height: min(72dvh, 750px); min-height: 380px; background: #5b3b35; }
+.map-heading { position: absolute; z-index: 1; top: 12px; left: 12px; padding: 8px 10px; background: #202322e8; border-radius: 5px; pointer-events: none; }
+.map-viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+.map-viewport.dragging { cursor: grabbing; }
+.map-viewport.placing { cursor: crosshair; }
+.world-layer { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.world-layer canvas, .world-layer #plots { position: absolute; inset: 0; }
+.surface-building { position: absolute; display: flex; align-items: center; justify-content: end; flex-direction: column; gap: 1px; background: transparent; border: 0; border-radius: 6px; padding: 3px 0; width: 78px; height: 78px; color: white; touch-action: none; }
+.surface-building[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--accent); }
+.plot-label { color: #fff4e3; font-size: 9px; font-weight: 700; background: #202221eb; border-radius: 3px; padding: 2px 3px; }
+.sprite { position: relative; display: block; width: 53px; height: 36px; box-shadow: 5px 6px 4px #201311a0; }
+.sprite.food { border: 3px solid #c8d6a2; border-radius: 13px; background: repeating-linear-gradient(90deg,#769d6e 0 7px,#32534a 7px 10px); }
+.sprite.food::after { content: ""; position: absolute; inset: 5px 1px auto; height: 5px; border-radius: 50%; background: #d8ffca8a; }
+.sprite.habitat { border: 3px solid #dfbf92; background: linear-gradient(#d2b390 0 25%,#6a7e8a 25% 52%,#a78b75 52% 100%); border-radius: 7px; }
+.sprite.habitat::after { content: ""; position: absolute; left: 9px; right: 9px; top: 10px; height: 5px; background: repeating-linear-gradient(90deg,#d4f4ff 0 5px,#465d6b 5px 9px); }
+.sprite.industry { border: 3px solid #af9a83; background: repeating-linear-gradient(135deg,#544845 0 7px,#a27152 7px 12px); border-radius: 3px; }
+.sprite.industry::after { content: ""; position: absolute; width: 10px; height: 19px; right: 4px; top: -7px; border: 2px solid #ba9b7f; background: #514744; }
+.sprite.lander { clip-path: polygon(10% 20%,30% 20%,43% 0,57% 0,70% 20%,90% 20%,100% 83%,0 83%); background: linear-gradient(#eef2e7,#87958f 60%,#59645e); height: 43px; }
+.map-controls { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 4px; }
+.map-controls button, .placement button { padding: 5px 10px; background: #202b2f; border: 1px solid #7f918b; border-radius: 5px; }
+.placement { position: absolute; z-index: 1; bottom: 62px; left: 10px; padding: 6px; background: #1b2428ed; border-radius: 5px; }
+.placement p { display: inline; margin-right: 5px; }
+.cell-cursor { position: absolute; width: 80px; height: 80px; border: 2px solid #d3efa7; background: #c7efa329; pointer-events: none; }
+.cell-cursor.blocked { border-color: #ffc292; background: #ffb38a38; }
 .system { background: radial-gradient(circle at 40% 76%,#273c51,#151f30 58%,#101721); border-color: var(--line); }
 .orbit-track { display: flex; justify-content: space-around; align-items: center; gap: 10px; min-height: 240px; }
 .destination { display: grid; justify-items: center; gap: 8px; padding: 8px; border: 1px solid transparent; background: transparent; }
@@ -90,7 +88,7 @@ main { max-width: 1024px; padding: 12px 12px 92px; margin: auto; }
 .note { color: var(--accent); font-size: .83rem; margin-top: 8px; }
 .warning { color: #ffcb92; }
 @media(max-width:560px) {
-  .settlement-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 4px; }
+  .surface-map { height: min(66dvh, 620px); min-height: 340px; }
   .toolbar button { flex: 1 1 0; font-size: .8rem; padding-inline: 4px; }
   .stat small { font-size: .6rem; }
 }
@@ -99,7 +97,14 @@ main { max-width: 1024px; padding: 12px 12px 92px; margin: auto; }
 <body>
 <header class="hud"><div class="hud-inner"><h1>Frontier Colony</h1><section class="stats" id="stats" aria-label="Civilization resources"></section></div></header>
 <main>
-  <section id="surface" class="map" aria-label="Vesper Landing map"><h2>Vesper Landing</h2><p id="settlementStatus"></p><div id="plots" class="settlement-grid"></div></section>
+  <section id="surface" class="map surface-map" aria-label="Vesper Landing">
+    <div class="map-heading"><h2>Vesper Landing</h2><p id="settlementStatus"></p></div>
+    <div id="viewport" class="map-viewport" tabindex="0" aria-label="Colony terrain. Drag or use arrow keys to pan.">
+      <div id="worldLayer" class="world-layer"><canvas id="terrain" aria-hidden="true"></canvas><div id="plots"></div><div id="cellCursor" class="cell-cursor" hidden></div></div>
+    </div>
+    <div id="placement" class="placement" hidden><p id="placementText"></p><button onclick="cancelPlacement()">Cancel</button></div>
+    <div class="map-controls"><button onclick="zoomMap(1/1.25)" aria-label="Zoom out">−</button><button onclick="zoomMap(1.25)" aria-label="Zoom in">+</button><button onclick="centerMap()">Center</button></div>
+  </section>
   <section id="system" class="map system" aria-label="Vesper system map" hidden><h2>Vesper system</h2><div class="orbit-track" id="places"></div></section>
   <p class="note" id="notice" role="status"></p>
 </main>
@@ -140,6 +145,43 @@ let state = load();
 let view = 'surface';
 let panel = null;
 let inspectedBuilding = null;
+let pendingBuilding = null;
+const TILE = 80;
+const COLUMNS = 20;
+const ROWS = 16;
+const LANDER = {kind:'lander', x:9, y:7};
+const camera = {x:0,y:0,scale:1};
+const viewport = document.getElementById('viewport');
+const worldLayer = document.getElementById('worldLayer');
+const cellCursor = document.getElementById('cellCursor');
+
+function ensureLayout() {
+  if (Array.isArray(state.layout)) return;
+  state.layout = [LANDER];
+  const sites = [{x:8,y:7},{x:10,y:7},{x:9,y:8}];
+  for (const [index,kind] of Object.keys(SCENARIOS).entries()) {
+    state.layout.push({kind,...sites[index]});
+  }
+  const extra = Object.keys(SCENARIOS).flatMap(kind =>
+    Array.from({length:Math.max(0,state.buildings[kind]-1)},()=>kind));
+  for (const kind of extra) {
+    for (let i=0;i<COLUMNS*ROWS;i++) {
+      const x=i%COLUMNS;
+      const y=Math.floor(i/COLUMNS);
+      if (!occupied(x,y)) {
+        state.layout.push({kind,x,y});
+        break;
+      }
+    }
+  }
+}
+function occupied(x,y) {
+  return state.layout.some(site=>site.x===x && site.y===y);
+}
+function validCell(x,y) {
+  return x>=0 && y>=0 && x<COLUMNS && y<ROWS && !occupied(x,y);
+}
+ensureLayout();
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
 }
@@ -200,14 +242,34 @@ function update(now = Date.now()) {
   }
 }
 function cost(kind) { return SCENARIOS[kind].base + 4*(state.buildings[kind]-1); }
-function build(kind) {
+function chooseBuilding(kind) {
   update();
   if (!Object.hasOwn(SCENARIOS,kind) || state.materials < cost(kind)) return;
+  view = 'surface';
+  panel = null;
+  pendingBuilding = kind;
+  render();
+  viewport.focus({preventScroll:true});
+}
+function cancelPlacement() {
+  pendingBuilding = null;
+  cellCursor.hidden = true;
+  render();
+}
+function placeBuilding(x,y) {
+  update();
+  const kind = pendingBuilding;
+  if (!kind || !validCell(x,y)) return;
+  if (state.materials < cost(kind)) {
+    message('More construction materials are needed.');
+    return;
+  }
   state.materials -= cost(kind);
   state.buildings[kind] += 1;
+  state.layout.push({kind,x,y});
   message(SCENARIOS[kind].name+' constructed.');
+  cancelPlacement();
   save();
-  render();
 }
 function launch() {
   update();
@@ -228,26 +290,22 @@ function setRoute(value) {
 }
 function selectPlace(value) {
   view = value;
+  pendingBuilding = null;
+  cellCursor.hidden = true;
   openPanel(null);
 }
 function openPanel(value, building = null) {
   panel = value;
+  if (value) { pendingBuilding = null; cellCursor.hidden = true; }
   inspectedBuilding = building;
   render();
 }
 function inspectStation() { openPanel('station'); }
 function renderColonyMap() {
-  const modules = ['lander'];
-  for (let i = 0; i < Math.max(...Object.values(state.buildings)); i++) {
-    for (const kind of Object.keys(SCENARIOS)) {
-      if (i < state.buildings[kind]) modules.push(kind);
-    }
-  }
-  const plots = modules.map(kind => {
+  const plots = state.layout.map(({kind,x,y}) => {
     const label = SCENARIOS[kind]?.name ?? 'Lander';
-    return `<button class="plot structure" onclick="openPanel('production', '${kind}')" aria-pressed="${panel==='production' && inspectedBuilding===kind}"><span class="sprite ${kind}" aria-hidden="true"></span><span class="plot-label">${label}</span></button>`;
+    return `<button class="surface-building" style="left:${x*TILE+1}px;top:${y*TILE+1}px" onclick="openPanel('production', '${kind}')" aria-pressed="${panel==='production' && inspectedBuilding===kind}"><span class="sprite ${kind}" aria-hidden="true"></span><span class="plot-label">${label}</span></button>`;
   });
-  while (plots.length < 24) plots.push('<span class="plot" aria-hidden="true"></span>');
   show('plots',plots.join(''));
 }
 function message(value) { document.getElementById('notice').textContent = value; }
@@ -281,6 +339,9 @@ function render() {
   const growth = state.population>=housing() ? 'Housing full' : flow.food<=0 ? 'Growth stalled · increase supplies' : state.food<8 ? 'Growth paused · restore supplies' : 'Population growing';
   show('settlementStatus', `${stage()} · ${growth}`);
   if (onSurface) renderColonyMap();
+  document.getElementById('placement').hidden = !pendingBuilding;
+  viewport.classList.toggle('placing', Boolean(pendingBuilding));
+  if (pendingBuilding) show('placementText', `Choose an open site for ${SCENARIOS[pendingBuilding].name.toLowerCase()}.`);
   if (!onSurface) show('places', `<button class="destination" onclick="selectPlace('surface')"><span class="world" aria-hidden="true"></span><strong>Vesper Landing</strong><small>${stage()} · ${state.population} residents</small></button>
     <button class="destination" onclick="inspectStation()" aria-pressed="${panel==='station'}"><span class="station" aria-hidden="true"></span><strong>Orbital Station</strong><small>${state.station ? 'Mining outpost' : 'Launch site'}</small></button>`);
   if (!panel) return;
@@ -295,7 +356,7 @@ function render() {
     }
     show('operations',`<p>${growth}</p>`+order.map(kind=>{
       const item = SCENARIOS[kind];
-      return `<div class="row"><div><strong>${item.name} · ${state.buildings[kind]}</strong><small>${item.description}</small></div><button onclick="build('${kind}')" ${state.materials<cost(kind)?'disabled':''}>Build · ${cost(kind)} materials</button></div>`;
+      return `<div class="row"><div><strong>${item.name} · ${state.buildings[kind]}</strong><small>${item.description}</small></div><button onclick="chooseBuilding('${kind}')" ${state.materials<cost(kind)?'disabled':''}>Place · ${cost(kind)} materials</button></div>`;
     }).join(''));
     return;
   }
@@ -316,6 +377,138 @@ function render() {
     </select><p>${state.route === 'suspended' ? 'Freight suspended' : `Next supply shipment in ${Math.ceil(CARGO_TIME-state.cargoTimer)}s`}</p>`);
 
 }
+function drawTerrain() {
+  const canvas = document.getElementById('terrain');
+  canvas.width = COLUMNS*TILE;
+  canvas.height = ROWS*TILE;
+  const ctx = canvas.getContext('2d');
+  let seed = 38471;
+  const random = () => {
+    seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const ground = ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+  ground.addColorStop(0,'#a57658');
+  ground.addColorStop(.5,'#795344');
+  ground.addColorStop(1,'#513635');
+  ctx.fillStyle = ground;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  for (let i=0;i<70;i++) {
+    const x=random()*canvas.width, y=random()*canvas.height;
+    const radius=40+random()*170;
+    const patch=ctx.createRadialGradient(x,y,0,x,y,radius);
+    patch.addColorStop(0,i%2?'#d4975948':'#392a3356');
+    patch.addColorStop(1,'#0000');
+    ctx.fillStyle=patch;
+    ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+  }
+  for (let i=0;i<2500;i++) {
+    const x=random()*canvas.width, y=random()*canvas.height;
+    const size=1+random()*5;
+    ctx.fillStyle=i%2?'#ecc68f42':'#26181d55';
+    ctx.fillRect(x,y,size*2,size);
+  }
+  ctx.strokeStyle='#bd967263';
+  ctx.lineWidth=64;
+  ctx.beginPath();
+  ctx.moveTo(480,950);
+  ctx.bezierCurveTo(590,850,730,780,760,600);
+  ctx.bezierCurveTo(790,438,1050,490,1180,338);
+  ctx.stroke();
+}
+function paintCamera() {
+  worldLayer.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${camera.scale})`;
+}
+function centerMap() {
+  camera.scale = viewport.clientWidth < 500 ? .85 : 1;
+  camera.x = viewport.clientWidth/2-(LANDER.x+.5)*TILE*camera.scale;
+  camera.y = viewport.clientHeight/2-(LANDER.y+.5)*TILE*camera.scale;
+  paintCamera();
+}
+function zoomMap(factor, x=viewport.clientWidth/2, y=viewport.clientHeight/2) {
+  const next = Math.max(.45,Math.min(2,camera.scale*factor));
+  camera.x = x-(x-camera.x)*next/camera.scale;
+  camera.y = y-(y-camera.y)*next/camera.scale;
+  camera.scale = next;
+  paintCamera();
+}
+function cellAt(event) {
+  const box = viewport.getBoundingClientRect();
+  return {x:Math.floor((event.clientX-box.left-camera.x)/camera.scale/TILE),
+    y:Math.floor((event.clientY-box.top-camera.y)/camera.scale/TILE)};
+}
+function pointAtCell(x,y) {
+  cellCursor.hidden = false;
+  cellCursor.style.left = x*TILE+'px';
+  cellCursor.style.top = y*TILE+'px';
+  cellCursor.classList.toggle('blocked',!validCell(x,y));
+}
+let drag = null;
+let suppressMapClick = false;
+viewport.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0) return;
+  suppressMapClick = false;
+  drag = {id:event.pointerId,x:event.clientX,y:event.clientY,originX:camera.x,originY:camera.y};
+});
+viewport.addEventListener('pointermove', event => {
+  if (drag?.id === event.pointerId) {
+    const dx=event.clientX-drag.x, dy=event.clientY-drag.y;
+    if (suppressMapClick || Math.hypot(dx,dy)>6) {
+      if (!suppressMapClick) viewport.setPointerCapture(event.pointerId);
+      suppressMapClick = true;
+      viewport.classList.add('dragging');
+      camera.x=drag.originX+dx;
+      camera.y=drag.originY+dy;
+      paintCamera();
+    }
+  }
+  if (pendingBuilding) {
+    const {x,y}=cellAt(event);
+    pointAtCell(x,y);
+  }
+});
+function endDrag() { drag=null; viewport.classList.remove('dragging'); }
+viewport.addEventListener('pointerup',endDrag);
+viewport.addEventListener('pointercancel',endDrag);
+viewport.addEventListener('click', event => {
+  if (suppressMapClick || pendingBuilding) {
+    event.stopPropagation();
+    if (!suppressMapClick) {
+      const {x,y}=cellAt(event);
+      placeBuilding(x,y);
+    }
+    suppressMapClick=false;
+  }
+},true);
+viewport.addEventListener('wheel', event => {
+  event.preventDefault();
+  const box=viewport.getBoundingClientRect();
+  zoomMap(Math.exp(-event.deltaY*.0015),event.clientX-box.left,event.clientY-box.top);
+},{passive:false});
+viewport.addEventListener('keydown',event => {
+  if (event.target !== viewport) return;
+  const moves = {ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
+  if (event.key==='Escape') { cancelPlacement(); return; }
+  const move=moves[event.key];
+  if (!move && event.key!=='Enter') return;
+  event.preventDefault();
+  if (pendingBuilding && event.key==='Enter') {
+    const box=viewport.getBoundingClientRect();
+    const {x,y}=cellAt({clientX:box.left+box.width/2,clientY:box.top+box.height/2});
+    placeBuilding(x,y);
+  } else if (move) {
+    camera.x-=move[0]*TILE*camera.scale;
+    camera.y-=move[1]*TILE*camera.scale;
+    paintCamera();
+    if (pendingBuilding) {
+      const box=viewport.getBoundingClientRect();
+      const {x,y}=cellAt({clientX:box.left+box.width/2,clientY:box.top+box.height/2});
+      pointAtCell(x,y);
+    }
+  }
+});
+drawTerrain();
+centerMap();
 const away = (Date.now()-state.last)/1000;
 const before = {...state};
 update();
