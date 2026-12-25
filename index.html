@@ -1,132 +1,315 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Frontier Colony Manager</title>
-  <link rel="stylesheet" href="style.css?v=2">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Frontier Colony — Derelict Relay</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;--ink:#e6efec;--dim:#a7b9b9;--line:#375153;--green:#b9e2b9;--red:#ffc5a3;background:#0c1518;color:var(--ink)}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border:1px solid #56807b;border-radius:5px;background:#213739;padding:7px 12px}button:disabled{opacity:.55;cursor:default}button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(1.15rem,3vw,1.65rem);font-weight:700;letter-spacing:-.035em}h2{font-size:1.1rem}h3{font-size:1rem}small,p{color:var(--dim);line-height:1.35}small{font-size:.8rem}[hidden]{display:none!important}
+.shell{max-width:1180px;margin:auto;padding:12px clamp(10px,2vw,24px)}header{display:flex;justify-content:space-between;align-items:center;gap:9px;margin-bottom:10px}header small{display:block}.salvage{text-align:right;white-space:nowrap;font:700 .93rem ui-monospace,monospace;color:var(--green)}
+.layout{display:grid;gap:10px}.view{min-width:0}.arena{position:relative;overflow:hidden;isolation:isolate;min-height:clamp(300px,52dvh,520px);border:1px solid var(--line);background:radial-gradient(ellipse at 73% 21%,#6d7e7548,transparent 35%),linear-gradient(180deg,#162b30,#0f2127 56%,#18282b 56%,#273739);display:grid;align-content:space-between;padding:10px}
+.arena::before{content:"";position:absolute;z-index:-1;inset:55% -35% -55%;transform:perspective(110px) rotateX(25deg);transform-origin:top;background:repeating-linear-gradient(90deg,transparent 0 39px,#57706b64 40px 42px),repeating-linear-gradient(0deg,transparent 0 31px,#566f6964 32px 34px)}.arena::after{content:"";position:absolute;z-index:-1;top:11%;right:5%;width:39%;height:45%;border:6px solid #314b4d;box-shadow:0 0 0 3px #101e22,inset 0 0 28px #070e16;background:radial-gradient(circle at 74% 88%,#c6906200 43%,#162431 45%),linear-gradient(125deg,#385e69,#20323d);border-radius:20% 3% 12% 3%}
+.heading{display:flex;justify-content:space-between;gap:10px;align-items:start}.heading p{font-size:.85rem}.stage{color:var(--green);font-size:.85rem;text-align:right}
+.formation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(62px,1.15fr);gap:5px;align-items:end}.unit{min-width:0;display:grid;justify-items:center;gap:4px;padding:5px 2px;background:#102024cc;border:1px solid #4b686965;border-radius:5px}.unit strong{font-size:clamp(.68rem,2.6vw,.9rem);overflow-wrap:anywhere;text-align:center}.unit small{font-size:.67rem;text-align:center}
+.figure{display:block;position:relative;width:clamp(23px,7vw,57px);height:clamp(29px,8vw,69px);margin:11px 0 4px;border-radius:33% 33% 14% 14%;border:2px solid #899e99;background:linear-gradient(90deg,#3b4e51 0 15%,#677f79 16% 83%,#3e5050 84%);box-shadow:4px 5px 6px #060d11}.figure::before{content:"";position:absolute;left:14%;right:14%;height:45%;top:-15%;border-radius:44% 44% 20% 20%;border:2px solid #9faf9f;background:linear-gradient(#677777 55%,#bbebdf 56% 74%,#536970 75%)}.figure::after{content:"";position:absolute;inset:47% 19% 12%;border-radius:3px;background:#7eaa91}
+.unit.scout .figure{border-color:#d3a172}.unit.scout .figure::after{background:#ce9c6b}.unit.medic .figure::after{background:#b0cacf}.unit.enemy .figure{height:clamp(31px,7vw,60px);border-color:#cea58c;background:linear-gradient(#785749,#483e39);border-radius:22%}.unit.enemy .figure::before{background:linear-gradient(#705247 50%,#ffd097 52% 70%,#302827 72%)}.unit.enemy .figure::after{background:#bb7655}.unit.down .figure{opacity:.28}.unit.hit .figure{animation:hit .35s ease-out}.unit.charging .figure{box-shadow:0 0 16px #ff9d4f}.unit.charging{border-color:#ed9658}
+@keyframes hit{30%{filter:brightness(1.8);transform:translateX(3px)}}@media(prefers-reduced-motion:reduce){.unit.hit .figure{animation:none}}
+.hp{width:94%;height:5px;border:0;appearance:none;background:#2f4144;border-radius:3px;overflow:hidden}.hp::-webkit-progress-bar{background:#2f4144}.hp::-webkit-progress-value{background:#a7daad}.hp::-moz-progress-bar{background:#a7daad}.enemy .hp::-webkit-progress-value{background:#df9e80}.enemy .hp::-moz-progress-bar{background:#df9e80}
+.callout{min-height:2.8em;align-self:end;font-size:.88rem;color:#f1d1b8;text-align:center;padding:4px}.actions{display:flex;gap:8px;margin-top:8px}.actions button{flex:1}.primary{color:#14261f;background:#b9e2b9;font-weight:750}
+.side{min-width:0;border:1px solid var(--line);background:#131f23}.tabs{display:flex;border-bottom:1px solid var(--line)}.tabs button{border:0;background:transparent;flex:1;border-bottom:2px solid transparent;border-radius:0}.tabs button[aria-selected=true]{color:var(--green);border-color:var(--green)}.pane{padding:10px}.person{border-bottom:1px solid var(--line);padding:8px 0}.person:last-child{border-bottom:0}.person p{font-size:.85rem;margin:4px 0}.abilities{display:flex;flex-wrap:wrap;gap:5px}.abilities button{flex:1;font-size:.83rem;padding-inline:7px}.abilities button[aria-pressed=true]{background:#a8d4ad;color:#12241e;font-weight:700}.report{margin:9px 0;line-height:1.4}.log{list-style:none;margin:0;padding:0}.log li{padding:5px 0;border-top:1px solid var(--line);font-size:.82rem;color:var(--dim)}.warning{color:var(--red)}
+.hub{padding:16px;min-height:265px;border:1px solid var(--line);background:radial-gradient(ellipse at 84% 14%,#39544e,transparent 48%),#18292c}
+.hub h2{font-size:clamp(1.45rem,4vw,2rem);margin-bottom:5px}.hub p{margin-bottom:12px}
+.hub-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.hub-row small{display:block}.hub footer{display:flex;gap:6px;margin-top:12px;align-items:center}
+.roster-status{font-size:.82rem;color:var(--green)}
+.instructions{font-size:.84rem;margin:5px 0 9px}
+@media(min-width:740px) and (min-aspect-ratio: 1/1){.layout{grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr)}.arena{min-height:clamp(260px,64dvh,470px)}}
+@media(orientation:landscape) and (max-height:500px){.shell{padding-block:6px}header{margin-bottom:6px}.arena{min-height:220px}.side{max-height:calc(100dvh - 63px);overflow:auto}.figure{width:34px;height:40px}.unit.enemy .figure{width:42px;height:35px}}
+@media(max-width:360px){.shell{padding-inline:8px}button{padding-inline:6px}.arena{padding:7px}.formation{gap:3px}}
+</style>
 </head>
-<body>
-  <header class="topbar">
-    <h1>Frontier Colony <span>Manager</span></h1>
-    <div class="buttons">
-      <button id="pauseBtn">Pause</button>
-      <button id="speedBtn">Speed ×1</button>
-      <button id="saveBtn">Save</button>
-      <button id="helpBtn">Help</button>
-    </div>
-  </header>
-
-  <main>
-    <section class="telemetry" aria-labelledby="resourceHeading">
-      <h2 id="resourceHeading">Colony resources</h2>
-      <div id="resources"></div>
-    </section>
-
-    <nav class="views" aria-label="Colony views">
-      <button data-view="overview" aria-controls="overview" aria-pressed="true">Overview</button>
-      <button data-view="construction" aria-controls="construction" aria-pressed="false">Build</button>
-      <button data-view="workforce" aria-controls="workforce" aria-pressed="false">Crew</button>
-      <button data-view="research" aria-controls="research" aria-pressed="false">Research</button>
-    </nav>
-
-    <section id="overview" class="view overview">
-      <section class="panel">
-        <h2>Systems</h2>
-        <div id="systems"></div>
-      </section>
-      <section class="panel">
-        <h2>Event Log</h2>
-        <div id="log"></div>
-      </section>
-      <details class="panel save-tools">
-        <summary>Save tools</summary>
-        <div class="buttons">
-          <button id="exportBtn">Export Save Code</button>
-          <button id="importBtn">Import Save Code</button>
-          <button id="resetBtn" class="danger">Reset Colony</button>
-        </div>
-      </details>
-    </section>
-    <section id="construction" class="view panel" hidden>
-      <h2>Construction</h2>
-      <button onclick="gatherWood()">Gather Wood (+1)</button>
-      <div id="buildings"></div>
-    </section>
-    <section id="workforce" class="view panel" hidden>
-      <h2>Workforce</h2>
-      <div id="stats"></div>
-      <div id="rolesPanel"></div>
-    </section>
-    <section id="research" class="view panel" hidden>
-      <h2>Research Lab</h2>
-      <div id="researchPanel"></div>
-    </section>
-  </main>
-
-  <dialog id="inspector" aria-labelledby="detailHeading">
-    <form method="dialog">
-      <h2 id="detailHeading">Details</h2>
-      <div id="detailsBox" class="details-box"></div>
-      <button>Close</button>
-    </form>
-  </dialog>
-
-  <div id="helpModal" class="modal hidden">
-    <div class="modal-content">
-      <h2>How to Play</h2>
-      <p>Gather wood and build a Farm and Water Collector. Then build a Mine to gather ore by hand. Spend ore on a Solar Array to power expansion.</p>
-      <ul>
-        <li>Every staffed production building supports <b>2 workers per building</b></li>
-        <li><b>Farmers</b> staff Farms</li>
-        <li><b>Miners</b> staff Mines</li>
-        <li><b>Technicians</b> staff Water Collectors</li>
-        <li><b>Metallurgists</b> staff Smelters</li>
-        <li><b>Scientists</b> staff Labs</li>
-        <li>Smelters convert <b>Ore into Metal</b></li>
-        <li><b>Warehouses</b> increase storage capacity</li>
-        <li><b>Solar Arrays</b> supply power continuously. Resource rates are shown per second at ×1</li>
-        <li>If power supply is below demand, production is reduced</li>
-        <li>Rec Rooms improve morale over time</li>
-        <li>As soon as there are free beds, new colonists move in automatically</li>
-        <li>Higher morale improves production efficiency</li>
-      </ul>
-      <button id="closeHelp">Close</button>
-    </div>
-  </div>
-
-  <div id="offlineModal" class="modal hidden">
-    <div class="modal-content">
-      <h2>While You Were Away</h2>
-      <div id="offlineSummary" class="offline-summary"></div>
-      <button id="closeOffline">Continue</button>
-    </div>
-  </div>
-
-  <div id="exportModal" class="modal hidden">
-    <div class="modal-content">
-      <h2>Export Save Code</h2>
-      <div class="warning" style="margin-bottom:10px;">
-        Save this code somewhere safe. This is the best way to restore progress if a future update causes a problem.
-      </div>
-      <textarea id="exportCodeBox" class="code-box" readonly></textarea>
-      <button id="copyExportBtn">Copy Code</button>
-      <button id="closeExportBtn">Close</button>
-    </div>
-  </div>
-
-  <div id="importModal" class="modal hidden">
-    <div class="modal-content">
-      <h2>Import Save Code</h2>
-      <div class="warning" style="margin-bottom:10px;">
-        Pasting a valid save code will replace your current colony with the imported one.
-      </div>
-      <textarea id="importCodeBox" class="code-box" placeholder="Paste your save code here"></textarea>
-      <button id="confirmImportBtn">Import Code</button>
-      <button id="closeImportBtn">Close</button>
-    </div>
-  </div>
-
-  <script src="app.js?v=6"></script>
-</body>
-</html>
+<body><main class="shell">
+<header><div><h1>Frontier Colony</h1><small>Expedition · Derelict Relay</small></div><div class="salvage"><span id="salvage">0</span> salvage</div></header>
+<div class="layout">
+<section id="hub" class="view hub" aria-labelledby="hubHeading">
+<h2 id="hubHeading">Salvage ship Meridian</h2><p>Prepare your crew before heading back into the relay.</p>
+<div id="shop"></div>
+<footer><button id="launchZone" class="primary" type="button">Deploy to Derelict Relay</button></footer>
+<p id="launchNote" class="instructions" role="status"></p>
+</section>
+<section id="zone" class="view" aria-label="Expedition" hidden>
+<div class="arena"><div class="heading"><div><h2 id="encounter">Airlock</h2><p id="status">Ready for deployment</p></div><span class="stage" id="stage"></span></div>
+<p class="callout" id="callout"></p><div class="formation" id="formation"></div></div>
+<div class="actions"><button id="deploy" class="primary" type="button">Deploy crew</button><button id="abort" type="button" hidden>Withdraw</button><button id="returnHub" type="button" hidden>Return to ship</button></div>
+</section>
+<section class="side" aria-label="Crew and after-action report">
+<div class="tabs" role="tablist" aria-label="Expedition controls"><button id="crewTab" role="tab" aria-selected="true" aria-controls="crew">Crew</button><button id="reportTab" role="tab" aria-selected="false" aria-controls="report">Report</button></div>
+<div id="crew" role="tabpanel" aria-labelledby="crewTab" class="pane"><p class="instructions">Pick one ability per crew member. The squad fights on its own.</p><div id="roster"></div></div>
+<div id="report" role="tabpanel" aria-labelledby="reportTab" class="pane" hidden><h2>After-action report</h2><p id="summary" class="report">Deploy the crew to explore the relay.</p><p id="offline" class="instructions"></p><ul id="log" class="log"></ul></div>
+</section></div></main>
+<script>
+"use strict";
+const KEY = 'frontier-derelict-playtest-1';
+const fighters = [
+  {name:'Vanguard', id:'guard', hp:100, damage:6, abilities:[['charge','Charge','Hits harder at the start.'],['shield','Brace','Absorbs 65 damage from the drone’s charged shot.']]},
+  {name:'Scout', id:'scout', hp:70, damage:12, abilities:[['burst','Burst','Adds extra damage each round.'],['jam','Signal Jam','Cancels the drone’s first charged shot.']]},
+  {name:'Medic', id:'medic', hp:75, damage:5, abilities:[['heal','Restore','Heals the frontmost surviving crew member each round.'],['focus','Suppress','Adds damage instead of healing.']]}
+];
+const encounters = [
+  {name:'Airlock', enemy:'Patrol bot', hp:82, damage:13, reward:8},
+  {name:'Service deck', enemy:'Sentry pair', hp:140, damage:15, reward:12},
+  {name:'Relay core', enemy:'Relay drone', hp:231, damage:17, reward:24}
+];
+const farming = [0,.12,.22,.40];
+const recruitNames = [['Iona','Rook','Mara'],['Cal','Sable','Quinn'],['Neri','Sol','Lena']];
+const RECRUIT_COST=12;
+const ARMOR_COST=12;
+const SHIELD_COST=6;
+function recruit(index,number=0) {
+  const choices=recruitNames[index];
+  return {name:choices[number%choices.length],hp:fighters[index].hp,armor:false};
+}
+const el = id => document.getElementById(id);
+function load() {
+  const initial={salvage:0,remainder:0,cleared:0,choices:['charge','burst','heal'],savedAt:Date.now(),
+    crew:fighters.map((_,i)=>recruit(i)), recruitment:[0,0,0], shields:0, mission:false, lastReport:''};
+  try {
+    const data=JSON.parse(localStorage.getItem(KEY));
+    if(data && Array.isArray(data.choices)) {
+      const saved={...initial,...data};
+      if (saved.mission) {
+        saved.crew=saved.crew.map(member=>member && member.hp>0 ? member : null);
+        saved.mission=false;
+        saved.lastReport='The expedition ended when you left. Surviving crew returned with their wounds.';
+      }
+      return saved;
+    }
+  } catch {}
+  return initial;
+}
+const state=load();
+const idleStart=Date.now();
+let lastIncome=Number.isFinite(state.savedAt)?state.savedAt:idleStart;
+let fight=null;
+let timer=null;
+let tab='crew';
+let report=state.lastReport||'Deploy the crew to explore the relay.';
+let screen='hub';
+let offline='';
+function accrue(now) {
+  const seconds=Math.max(0,Math.min(28800,(now-lastIncome)/1000));
+  lastIncome=now;
+  const total=state.remainder+seconds*farming[state.cleared];
+  const gained=Math.floor(total);
+  state.salvage+=gained;
+  state.remainder=total-gained;
+  return gained;
+}
+function save() {
+  state.savedAt=lastIncome;
+  state.lastReport=report;
+  try { localStorage.setItem(KEY,JSON.stringify(state)); } catch {}
+}
+const offlineGain=accrue(idleStart);
+if(offlineGain) offline='Your crew recovered '+offlineGain+' salvage while you were away.';
+function current() { return encounters[fight?.index ?? Math.min(state.cleared,encounters.length-1)]; }
+function log(text) {
+  if(!fight) return;
+  fight.log.unshift(text);
+  fight.log.length=Math.min(fight.log.length,9);
+}
+function finish(won, withdrawn=false) {
+  clearTimeout(timer);
+  timer=null;
+  const encounter=current();
+  if(won) {
+    const firstClear=fight.index===state.cleared;
+    if(firstClear) state.cleared++;
+    state.salvage+=firstClear?encounter.reward:5;
+    report=firstClear ? encounter.name+' cleared. Your crew now recovers salvage from this area automatically.' : encounter.name+' cleared again. You recovered 5 salvage.';
+    if(state.cleared===encounters.length) report='Relay secured. Your crew will keep recovering salvage from the wreck.';
+  } else {
+    report=withdrawn ? 'Crew withdrawn. Your best cleared area still produces salvage.' :
+      fight.chargeHit ? 'The crew was wiped out after the Relay drone fired its charged shot. Signal Jam or a shield cell can counter the beam.' :
+      'The entire crew fell. Check the combat log before outfitting your next squad.';
+  }
+  const fallen=state.crew.filter(member=>member && member.hp<=0).map(member=>member.name);
+  state.crew=state.crew.map(member=>member && member.hp>0 ? member : null);
+  state.mission=false;
+  const survivors=state.crew.filter(Boolean).map(member=>member.name+' '+member.hp+' HP');
+  if(fallen.length) report+=' Lost on mission: '+fallen.join(', ')+'.';
+  if(survivors.length) report+=' Returned: '+survivors.join(' · ')+'.';
+  fight.result=won?'Cleared':withdrawn?'Withdrawn':'Defeat';
+  if(won || withdrawn) log(report);
+  save();
+  render();
+  setTab('report');
+}
+function runRound() {
+  if(!timer) return;
+  const encounter=current();
+  fight.round++;
+  const [guard,scout,medic]=state.choices;
+  const alive=fight.hp.map(hp=>hp>0);
+  const frontline=alive.indexOf(true);
+  const target=state.crew[frontline];
+  let damage=fighters.reduce((total, fighter, i)=>total+(alive[i]?fighter.damage:0),0);
+  if(alive[0] && guard==='charge' && fight.round===1) damage+=9;
+  if(alive[1] && scout==='burst') damage+=5;
+  if(alive[2] && medic==='focus') damage+=5;
+  fight.enemy=Math.max(0,fight.enemy-damage);
+  if(fight.enemy===0) { finish(true);return; }
+  if(alive[2] && medic==='heal') fight.hp[frontline]=Math.min(fight.max[frontline],fight.hp[frontline]+11);
+  let incoming=encounter.damage-(target.armor?4:0);
+  if(fight.index===2 && fight.round===3) log('The Relay drone is charging a beam.');
+  if(fight.index===2 && fight.round===4) {
+    if(alive[1] && scout==='jam') log('Signal Jam interrupted the beam.');
+    else {
+      const shielded=state.shields>0;
+      const braced=frontline===0 && guard==='shield';
+      if(shielded) state.shields--;
+      const beam=shielded?0:braced?18:83;
+      incoming+=beam;
+      fight.chargeHit=beam===83;
+      log(shielded?'A shield cell absorbed the beam.':braced?'Vanguard braced against the beam.':'The beam struck '+target.name+' for 83 damage.');
+    }
+  }
+  fight.hp[frontline]=Math.max(0,fight.hp[frontline]-incoming);
+  target.hp=fight.hp[frontline];
+  if(target.hp===0) {
+    log(target.name+' fell. '+(fight.hp.some(hp=>hp>0)?'The surviving crew keeps fighting.':'The crew was wiped out.'));
+    if(!fight.hp.some(hp=>hp>0)) { finish(false);return; }
+  } else if(fight.index!==2 || (fight.round!==3 && fight.round!==4)) {
+    log('Round '+fight.round+' · Crew deals '+damage+' damage.');
+  }
+  save();
+  render();
+  timer=setTimeout(runRound,1350);
+}
+function deploy() {
+  if(timer || !state.crew.every(Boolean)) return;
+  screen='zone';
+  state.mission=true;
+  const index=Math.min(state.cleared,encounters.length-1);
+  const hp=state.crew.map(member=>member.hp);
+  fight={index,round:0,hp:[...hp],names:state.crew.map(member=>member.name),max:fighters.map(fighter=>fighter.hp),enemy:encounters[index].hp,chargeHit:false,result:null,log:[]};
+  report='The crew is inside '+encounters[index].name.toLowerCase()+'.';
+  timer=setTimeout(runRound,900);
+  save();
+  render();
+}
+function setTab(value) {
+  tab=value;
+  el('crew').hidden=tab!=='crew';
+  el('report').hidden=tab!=='report';
+  el('crewTab').setAttribute('aria-selected',String(tab==='crew'));
+  el('reportTab').setAttribute('aria-selected',String(tab==='report'));
+  render();
+}
+function markup(node,html) {
+  if(node.dataset.markup===html) return;
+  const focus=[...node.querySelectorAll('button')].indexOf(document.activeElement);
+  node.innerHTML=html;
+  node.dataset.markup=html;
+  if(focus>=0) node.querySelectorAll('button')[focus]?.focus({preventScroll:true});
+}
+function unit(name,kind,hp,max,status,extra='') {
+  return '<div class="unit '+kind+' '+(hp<=0?'down ':'')+extra+'"><span class="figure" aria-hidden="true"></span><strong>'+name+'</strong><progress class="hp" value="'+hp+'" max="'+max+'" aria-label="'+name+' health"></progress><small>'+hp+' / '+max+' HP</small><small>'+status+'</small></div>';
+}
+function recruitCost() {
+  // A grounded crew can recover through the ship's salvage contract.
+  return state.cleared===0 && state.salvage<RECRUIT_COST ? 0 : RECRUIT_COST;
+}
+function buy(item) {
+  if (screen!=='hub' || timer) return;
+  if (item==='armor' && state.crew[0] && !state.crew[0].armor && state.salvage>=ARMOR_COST) {
+    state.salvage-=ARMOR_COST;
+    state.crew[0].armor=true;
+  } else if (item==='shield' && state.salvage>=SHIELD_COST) {
+    state.salvage-=SHIELD_COST;
+    state.shields++;
+  } else if (item==='recruit') {
+    const vacant=state.crew.indexOf(null);
+    const price=recruitCost();
+    if (vacant<0 || state.salvage<price) return;
+    state.salvage-=price;
+    state.recruitment[vacant]++;
+    state.crew[vacant]=recruit(vacant,state.recruitment[vacant]);
+    state.choices[vacant]=fighters[vacant].abilities[0][0];
+  } else return;
+  save();
+  render();
+}
+function shopRow(name,description,item,label,disabled) {
+  return '<div class="hub-row"><div><strong>'+name+'</strong><small>'+description+'</small></div><button data-buy="'+item+'" '+(disabled?'disabled':'')+'>'+label+'</button></div>';
+}
+function renderHub() {
+  const vacant=state.crew.indexOf(null);
+  const armor=state.crew[0]?.armor;
+  const recruitPrice=recruitCost();
+  markup(el('shop'),
+    shopRow(vacant<0?'Recruitment':'Recruit '+fighters[vacant].name,
+      vacant<0?'All three crew slots are filled.':'A fresh recruit fills the vacant role.','recruit',
+      vacant<0?'Roster full':recruitPrice?'Recruit · '+recruitPrice+' salvage':'Emergency recruit',vacant<0||state.salvage<recruitPrice)+
+    shopRow('Vanguard armor','Cuts incoming damage by 4 each round.','armor',
+      armor?'Equipped':'Buy · '+ARMOR_COST+' salvage',!state.crew[0]||armor||state.salvage<ARMOR_COST)+
+    shopRow('Shield cell · '+state.shields,'One cell automatically absorbs a charged beam.','shield',
+      'Buy · '+SHIELD_COST+' salvage',state.salvage<SHIELD_COST));
+  el('launchZone').disabled=vacant>=0;
+  el('launchZone').textContent='Deploy to '+encounters[Math.min(state.cleared,encounters.length-1)].name;
+  el('launchNote').textContent=vacant>=0?'Recruit a replacement before deploying.':state.crew.some((member,i)=>member.hp<fighters[i].hp)?'Wounded crew deploy with their current health.':'Crew ready.';
+}
+function render() {
+  const encounter=current();
+  const active=Boolean(timer);
+  el('hub').hidden=screen!=='hub';
+  el('zone').hidden=screen!=='zone';
+  if(screen==='hub') renderHub();
+  el('salvage').textContent=state.salvage;
+  el('stage').textContent=state.cleared+' / 3 cleared';
+  el('encounter').textContent=encounter.name;
+  el('status').textContent=active?'Round '+fight.round:fight?.result??'Ready for deployment';
+  el('callout').textContent=fight?.log[0]??'The crew will advance when you deploy.';
+  el('deploy').hidden=!active;
+  el('deploy').disabled=active;
+  el('deploy').textContent=active?'Crew deployed':fight?.result==='Defeat'?'Retry encounter':state.cleared===3?'Replay relay core':'Deploy crew';
+  el('abort').hidden=!active;
+  el('returnHub').hidden=active;
+  markup(el('formation'),fighters.map((f,i)=>{
+    const max=f.hp;
+    const ability=f.abilities.find(item=>item[0]===state.choices[i]);
+    const hp=fight?.hp[i]??state.crew[i]?.hp??0;
+    const name=fight?.names[i]??state.crew[i]?.name??f.name;
+    return unit(name,f.id,hp,max,hp>0?f.name+' · '+ability[1]:'Lost',active&&fight.round>0&&hp>0?'hit':'');
+  }).join('')+unit(encounter.enemy,'enemy',fight?.enemy??encounter.hp,encounter.hp,'Hostile',active&&fight.index===2&&fight.round===3?'charging':''));
+  markup(el('roster'),fighters.map((f,i)=>{
+    const selected=f.abilities.find(item=>item[0]===state.choices[i]);
+    const member=state.crew[i];
+    if(!member) return '<div class="person"><h3>'+f.name+'</h3><p class="warning">Vacant · recruit at the ship</p></div>';
+    return '<div class="person"><h3>'+member.name+' · '+f.name+'</h3><p class="roster-status">'+member.hp+' / '+f.hp+' HP'+(member.armor?' · Armor':'')+'</p><p>'+selected[2]+'</p><div class="abilities">'+f.abilities.map(([key,name])=>'<button type="button" data-crew="'+i+'" data-ability="'+key+'" aria-pressed="'+(selected[0]===key)+'" '+(active||screen!=='hub'?'disabled':'')+'>'+name+'</button>').join('')+'</div></div>';
+  }).join(''));
+  el('summary').textContent=report;
+  el('offline').textContent=[offline,state.cleared?'Salvage recovery active · '+farming[state.cleared].toFixed(2)+'/s':'Clear the Airlock to start idle salvage.'].filter(Boolean).join(' ');
+  markup(el('log'),(fight?.log??[]).map(entry=>'<li>'+entry+'</li>').join(''));
+}
+el('launchZone').onclick=deploy;
+el('returnHub').onclick=()=>{ if(!timer){screen='hub';fight=null;setTab('crew');} };
+el('shop').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-buy]');
+  if(button) buy(button.dataset.buy);
+});
+el('abort').onclick=()=>finish(false,true);
+el('crewTab').onclick=()=>setTab('crew');
+el('reportTab').onclick=()=>setTab('report');
+el('roster').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-crew]');
+  if(!button||timer||screen!=='hub') return;
+  state.choices[Number(button.dataset.crew)]=button.dataset.ability;
+  save();render();
+});
+setInterval(()=>{accrue(Date.now());save();render();},1000);
+addEventListener('pagehide',()=>{accrue(Date.now());save();});
+render();
+</script></body></html>

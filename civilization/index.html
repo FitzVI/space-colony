@@ -1,523 +1,315 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Frontier Colony · Civilization playtest</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Frontier Colony — Derelict Relay</title>
 <style>
-:root {
-  color-scheme: dark;
-  background: #141b21;
-  color: #eef4ee;
-  font: 16px system-ui, sans-serif;
-  --ink: #151e24;
-  --line: #43545d;
-  --accent: #c6eb9e;
-  --muted: #b9c7c7;
-}
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-body { margin: 0; }
-h1, h2, h3, p { margin: 0; }
-h1 { font-size: clamp(1.25rem, 4vw, 1.85rem); }
-h2 { font-size: 1.2rem; }
-p, small { color: var(--muted); line-height: 1.4; }
-button, select { min-height: 44px; font: inherit; color: inherit; }
-button { cursor: pointer; }
-button:disabled { opacity: .55; cursor: default; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.hud { position: sticky; top: 0; z-index: 2; background: #151e24; border-bottom: 1px solid var(--line); }
-.hud-inner { max-width: 1024px; margin: auto; padding: 9px 14px; }
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 7px; }
-.stat { min-width: 0; line-height: 1.15; font-size: .75rem; }
-.stat strong { display: block; font: 700 .98rem ui-monospace, monospace; color: var(--accent); margin-top: 2px; }
-.stat small { display: block; font-size: .67rem; }
-main { max-width: 1024px; padding: 12px 12px 92px; margin: auto; }
-.map {
-  position: relative;
-  min-height: min(68dvh, 630px);
-  padding: 16px clamp(9px, 3vw, 28px) 22px;
-  overflow: hidden;
-  border: 1px solid #957359;
-  background:
-    radial-gradient(ellipse at 4% 89%, #ad79514d 0 16%, transparent 17%),
-    radial-gradient(ellipse at 96% 4%, #392c2b66 0 18%, transparent 19%),
-    repeating-linear-gradient(25deg, #8b644014 0 5px, #3d2a2517 6px 12px),
-    #705141;
-}
-.map h2 { font: 750 1.05rem system-ui; color: #fff1db; }
-.map p { color: #fff1db; font-size: .79rem; margin-top: 3px; }
-.surface-map { padding: 0; height: min(72dvh, 750px); min-height: 380px; background: #5b3b35; }
-.map-heading { position: absolute; z-index: 1; top: 12px; left: 12px; padding: 8px 10px; background: #202322e8; border-radius: 5px; pointer-events: none; }
-.map-viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
-.map-viewport.dragging { cursor: grabbing; }
-.map-viewport.placing { cursor: crosshair; }
-.world-layer { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
-.world-layer canvas, .world-layer #plots { position: absolute; inset: 0; }
-.surface-building { position: absolute; display: flex; align-items: center; justify-content: end; flex-direction: column; gap: 1px; background: transparent; border: 0; border-radius: 6px; padding: 3px 0; width: 78px; height: 78px; color: white; touch-action: none; }
-.surface-building[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--accent); }
-.plot-label { color: #fff4e3; font-size: 9px; font-weight: 700; background: #202221eb; border-radius: 3px; padding: 2px 3px; }
-.sprite { position: relative; display: block; width: 53px; height: 36px; box-shadow: 5px 6px 4px #201311a0; }
-.sprite.food { border: 3px solid #c8d6a2; border-radius: 13px; background: repeating-linear-gradient(90deg,#769d6e 0 7px,#32534a 7px 10px); }
-.sprite.food::after { content: ""; position: absolute; inset: 5px 1px auto; height: 5px; border-radius: 50%; background: #d8ffca8a; }
-.sprite.habitat { border: 3px solid #dfbf92; background: linear-gradient(#d2b390 0 25%,#6a7e8a 25% 52%,#a78b75 52% 100%); border-radius: 7px; }
-.sprite.habitat::after { content: ""; position: absolute; left: 9px; right: 9px; top: 10px; height: 5px; background: repeating-linear-gradient(90deg,#d4f4ff 0 5px,#465d6b 5px 9px); }
-.sprite.industry { border: 3px solid #af9a83; background: repeating-linear-gradient(135deg,#544845 0 7px,#a27152 7px 12px); border-radius: 3px; }
-.sprite.industry::after { content: ""; position: absolute; width: 10px; height: 19px; right: 4px; top: -7px; border: 2px solid #ba9b7f; background: #514744; }
-.sprite.lander { clip-path: polygon(10% 20%,30% 20%,43% 0,57% 0,70% 20%,90% 20%,100% 83%,0 83%); background: linear-gradient(#eef2e7,#87958f 60%,#59645e); height: 43px; }
-.map-controls { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 4px; }
-.map-controls button, .placement button { padding: 5px 10px; background: #202b2f; border: 1px solid #7f918b; border-radius: 5px; }
-.placement { position: absolute; z-index: 1; bottom: 62px; left: 10px; padding: 6px; background: #1b2428ed; border-radius: 5px; }
-.placement p { display: inline; margin-right: 5px; }
-.cell-cursor { position: absolute; width: 80px; height: 80px; border: 2px solid #d3efa7; background: #c7efa329; pointer-events: none; }
-.cell-cursor.blocked { border-color: #ffc292; background: #ffb38a38; }
-.system { background: radial-gradient(circle at 40% 76%,#273c51,#151f30 58%,#101721); border-color: var(--line); }
-.orbit-track { display: flex; justify-content: space-around; align-items: center; gap: 10px; min-height: 240px; }
-.destination { display: grid; justify-items: center; gap: 8px; padding: 8px; border: 1px solid transparent; background: transparent; }
-.destination[aria-pressed=true] { border-color: var(--accent); }
-.world { display: block; width: clamp(65px,22vw,150px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 36% 25%,#d1ac78,#80513f 62%,#483341); }
-.station { display: block; width: clamp(55px,15vw,100px); height: 24px; border: 3px solid #a7bcd8; background: repeating-linear-gradient(90deg,#4b77a6 0 9px,#263d61 10px 12px); }
-.toolbar { position: fixed; z-index: 4; inset: auto 0 0; display: flex; justify-content: center; gap: 5px; padding: 8px 8px max(8px,env(safe-area-inset-bottom)); background: var(--ink); border-top: 1px solid var(--line); }
-.toolbar button, .sheet button, select { border: 1px solid #58717b; border-radius: 6px; padding: 8px 10px; background: #273841; }
-.toolbar button[aria-pressed=true] { color: #1b281b; background: var(--accent); }
-.sheet { position: fixed; z-index: 3; left: 50%; bottom: calc(68px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(620px,calc(100% - 20px)); max-height: 49dvh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--ink); }
-.sheet-heading, .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.row { flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); margin-top: 6px; }
-.row small { display: block; }
-.sheet p { margin: 6px 0; }
-.note { color: var(--accent); font-size: .83rem; margin-top: 8px; }
-.warning { color: #ffcb92; }
-@media(max-width:560px) {
-  .surface-map { height: min(66dvh, 620px); min-height: 340px; }
-  .toolbar button { flex: 1 1 0; font-size: .8rem; padding-inline: 4px; }
-  .stat small { font-size: .6rem; }
-}
+:root{color-scheme:dark;font:16px system-ui,sans-serif;--ink:#e6efec;--dim:#a7b9b9;--line:#375153;--green:#b9e2b9;--red:#ffc5a3;background:#0c1518;color:var(--ink)}
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border:1px solid #56807b;border-radius:5px;background:#213739;padding:7px 12px}button:disabled{opacity:.55;cursor:default}button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(1.15rem,3vw,1.65rem);font-weight:700;letter-spacing:-.035em}h2{font-size:1.1rem}h3{font-size:1rem}small,p{color:var(--dim);line-height:1.35}small{font-size:.8rem}[hidden]{display:none!important}
+.shell{max-width:1180px;margin:auto;padding:12px clamp(10px,2vw,24px)}header{display:flex;justify-content:space-between;align-items:center;gap:9px;margin-bottom:10px}header small{display:block}.salvage{text-align:right;white-space:nowrap;font:700 .93rem ui-monospace,monospace;color:var(--green)}
+.layout{display:grid;gap:10px}.view{min-width:0}.arena{position:relative;overflow:hidden;isolation:isolate;min-height:clamp(300px,52dvh,520px);border:1px solid var(--line);background:radial-gradient(ellipse at 73% 21%,#6d7e7548,transparent 35%),linear-gradient(180deg,#162b30,#0f2127 56%,#18282b 56%,#273739);display:grid;align-content:space-between;padding:10px}
+.arena::before{content:"";position:absolute;z-index:-1;inset:55% -35% -55%;transform:perspective(110px) rotateX(25deg);transform-origin:top;background:repeating-linear-gradient(90deg,transparent 0 39px,#57706b64 40px 42px),repeating-linear-gradient(0deg,transparent 0 31px,#566f6964 32px 34px)}.arena::after{content:"";position:absolute;z-index:-1;top:11%;right:5%;width:39%;height:45%;border:6px solid #314b4d;box-shadow:0 0 0 3px #101e22,inset 0 0 28px #070e16;background:radial-gradient(circle at 74% 88%,#c6906200 43%,#162431 45%),linear-gradient(125deg,#385e69,#20323d);border-radius:20% 3% 12% 3%}
+.heading{display:flex;justify-content:space-between;gap:10px;align-items:start}.heading p{font-size:.85rem}.stage{color:var(--green);font-size:.85rem;text-align:right}
+.formation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(62px,1.15fr);gap:5px;align-items:end}.unit{min-width:0;display:grid;justify-items:center;gap:4px;padding:5px 2px;background:#102024cc;border:1px solid #4b686965;border-radius:5px}.unit strong{font-size:clamp(.68rem,2.6vw,.9rem);overflow-wrap:anywhere;text-align:center}.unit small{font-size:.67rem;text-align:center}
+.figure{display:block;position:relative;width:clamp(23px,7vw,57px);height:clamp(29px,8vw,69px);margin:11px 0 4px;border-radius:33% 33% 14% 14%;border:2px solid #899e99;background:linear-gradient(90deg,#3b4e51 0 15%,#677f79 16% 83%,#3e5050 84%);box-shadow:4px 5px 6px #060d11}.figure::before{content:"";position:absolute;left:14%;right:14%;height:45%;top:-15%;border-radius:44% 44% 20% 20%;border:2px solid #9faf9f;background:linear-gradient(#677777 55%,#bbebdf 56% 74%,#536970 75%)}.figure::after{content:"";position:absolute;inset:47% 19% 12%;border-radius:3px;background:#7eaa91}
+.unit.scout .figure{border-color:#d3a172}.unit.scout .figure::after{background:#ce9c6b}.unit.medic .figure::after{background:#b0cacf}.unit.enemy .figure{height:clamp(31px,7vw,60px);border-color:#cea58c;background:linear-gradient(#785749,#483e39);border-radius:22%}.unit.enemy .figure::before{background:linear-gradient(#705247 50%,#ffd097 52% 70%,#302827 72%)}.unit.enemy .figure::after{background:#bb7655}.unit.down .figure{opacity:.28}.unit.hit .figure{animation:hit .35s ease-out}.unit.charging .figure{box-shadow:0 0 16px #ff9d4f}.unit.charging{border-color:#ed9658}
+@keyframes hit{30%{filter:brightness(1.8);transform:translateX(3px)}}@media(prefers-reduced-motion:reduce){.unit.hit .figure{animation:none}}
+.hp{width:94%;height:5px;border:0;appearance:none;background:#2f4144;border-radius:3px;overflow:hidden}.hp::-webkit-progress-bar{background:#2f4144}.hp::-webkit-progress-value{background:#a7daad}.hp::-moz-progress-bar{background:#a7daad}.enemy .hp::-webkit-progress-value{background:#df9e80}.enemy .hp::-moz-progress-bar{background:#df9e80}
+.callout{min-height:2.8em;align-self:end;font-size:.88rem;color:#f1d1b8;text-align:center;padding:4px}.actions{display:flex;gap:8px;margin-top:8px}.actions button{flex:1}.primary{color:#14261f;background:#b9e2b9;font-weight:750}
+.side{min-width:0;border:1px solid var(--line);background:#131f23}.tabs{display:flex;border-bottom:1px solid var(--line)}.tabs button{border:0;background:transparent;flex:1;border-bottom:2px solid transparent;border-radius:0}.tabs button[aria-selected=true]{color:var(--green);border-color:var(--green)}.pane{padding:10px}.person{border-bottom:1px solid var(--line);padding:8px 0}.person:last-child{border-bottom:0}.person p{font-size:.85rem;margin:4px 0}.abilities{display:flex;flex-wrap:wrap;gap:5px}.abilities button{flex:1;font-size:.83rem;padding-inline:7px}.abilities button[aria-pressed=true]{background:#a8d4ad;color:#12241e;font-weight:700}.report{margin:9px 0;line-height:1.4}.log{list-style:none;margin:0;padding:0}.log li{padding:5px 0;border-top:1px solid var(--line);font-size:.82rem;color:var(--dim)}.warning{color:var(--red)}
+.hub{padding:16px;min-height:265px;border:1px solid var(--line);background:radial-gradient(ellipse at 84% 14%,#39544e,transparent 48%),#18292c}
+.hub h2{font-size:clamp(1.45rem,4vw,2rem);margin-bottom:5px}.hub p{margin-bottom:12px}
+.hub-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.hub-row small{display:block}.hub footer{display:flex;gap:6px;margin-top:12px;align-items:center}
+.roster-status{font-size:.82rem;color:var(--green)}
+.instructions{font-size:.84rem;margin:5px 0 9px}
+@media(min-width:740px) and (min-aspect-ratio: 1/1){.layout{grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr)}.arena{min-height:clamp(260px,64dvh,470px)}}
+@media(orientation:landscape) and (max-height:500px){.shell{padding-block:6px}header{margin-bottom:6px}.arena{min-height:220px}.side{max-height:calc(100dvh - 63px);overflow:auto}.figure{width:34px;height:40px}.unit.enemy .figure{width:42px;height:35px}}
+@media(max-width:360px){.shell{padding-inline:8px}button{padding-inline:6px}.arena{padding:7px}.formation{gap:3px}}
 </style>
 </head>
-<body>
-<header class="hud"><div class="hud-inner"><h1>Frontier Colony</h1><section class="stats" id="stats" aria-label="Civilization resources"></section></div></header>
-<main>
-  <section id="surface" class="map surface-map" aria-label="Vesper Landing">
-    <div class="map-heading"><h2>Vesper Landing</h2><p id="settlementStatus"></p></div>
-    <div id="viewport" class="map-viewport" tabindex="0" aria-label="Colony terrain. Drag or use arrow keys to pan.">
-      <div id="worldLayer" class="world-layer"><canvas id="terrain" aria-hidden="true"></canvas><div id="plots"></div><div id="cellCursor" class="cell-cursor" hidden></div></div>
-    </div>
-    <div id="placement" class="placement" hidden><p id="placementText"></p><button onclick="cancelPlacement()">Cancel</button></div>
-    <div class="map-controls"><button onclick="zoomMap(1/1.25)" aria-label="Zoom out">−</button><button onclick="zoomMap(1.25)" aria-label="Zoom in">+</button><button onclick="centerMap()">Center</button></div>
-  </section>
-  <section id="system" class="map system" aria-label="Vesper system map" hidden><h2>Vesper system</h2><div class="orbit-track" id="places"></div></section>
-  <p class="note" id="notice" role="status"></p>
-</main>
-<aside id="sheet" class="sheet" aria-labelledby="panelTitle" hidden>
-  <div class="sheet-heading"><h2 id="panelTitle">Production</h2><button onclick="openPanel(null)">Close</button></div>
-  <div id="operations"></div><div id="route" hidden></div>
-</aside>
-<nav class="toolbar" aria-label="Colony controls">
-  <button id="surfaceButton" onclick="selectPlace('surface')">Colony</button>
-  <button id="productionButton" onclick="openPanel('production')">Production</button>
-  <button id="systemButton" onclick="selectPlace('orbit')">System map</button>
-  <button id="freightButton" onclick="openPanel('freight')">Freight</button>
-</nav>
+<body><main class="shell">
+<header><div><h1>Frontier Colony</h1><small>Expedition · Derelict Relay</small></div><div class="salvage"><span id="salvage">0</span> salvage</div></header>
+<div class="layout">
+<section id="hub" class="view hub" aria-labelledby="hubHeading">
+<h2 id="hubHeading">Salvage ship Meridian</h2><p>Prepare your crew before heading back into the relay.</p>
+<div id="shop"></div>
+<footer><button id="launchZone" class="primary" type="button">Deploy to Derelict Relay</button></footer>
+<p id="launchNote" class="instructions" role="status"></p>
+</section>
+<section id="zone" class="view" aria-label="Expedition" hidden>
+<div class="arena"><div class="heading"><div><h2 id="encounter">Airlock</h2><p id="status">Ready for deployment</p></div><span class="stage" id="stage"></span></div>
+<p class="callout" id="callout"></p><div class="formation" id="formation"></div></div>
+<div class="actions"><button id="deploy" class="primary" type="button">Deploy crew</button><button id="abort" type="button" hidden>Withdraw</button><button id="returnHub" type="button" hidden>Return to ship</button></div>
+</section>
+<section class="side" aria-label="Crew and after-action report">
+<div class="tabs" role="tablist" aria-label="Expedition controls"><button id="crewTab" role="tab" aria-selected="true" aria-controls="crew">Crew</button><button id="reportTab" role="tab" aria-selected="false" aria-controls="report">Report</button></div>
+<div id="crew" role="tabpanel" aria-labelledby="crewTab" class="pane"><p class="instructions">Pick one ability per crew member. The squad fights on its own.</p><div id="roster"></div></div>
+<div id="report" role="tabpanel" aria-labelledby="reportTab" class="pane" hidden><h2>After-action report</h2><p id="summary" class="report">Deploy the crew to explore the relay.</p><p id="offline" class="instructions"></p><ul id="log" class="log"></ul></div>
+</section></div></main>
 <script>
-const KEY = 'frontier-civilization-v1';
-const MAX_AWAY = 8 * 3600;
-const CARGO_TIME = 20;
-const STATION_CREW_SUPPLIES_PER_SECOND = 0.08;
-const SCENARIOS = {
-  food: {name:'Hydroponics', description:'Adds 0.18 supplies/s', base:8},
-  habitat: {name:'Residential block', description:'Adds 8 housing', base:10},
-  industry: {name:'Fabricator', description:'Uses 0.10 ore/s to make 0.22 materials/s', base:12}
-};
-
-function fresh() {
-  return {version:1, population:8, growth:0, food:18, materials:16, ore:6,
-    buildings:{food:1,habitat:1,industry:1}, station:false, stationFood:0,
-    route:'supplies', cargoTimer:0, last:Date.now()};
+"use strict";
+const KEY = 'frontier-derelict-playtest-1';
+const fighters = [
+  {name:'Vanguard', id:'guard', hp:100, damage:6, abilities:[['charge','Charge','Hits harder at the start.'],['shield','Brace','Absorbs 65 damage from the drone’s charged shot.']]},
+  {name:'Scout', id:'scout', hp:70, damage:12, abilities:[['burst','Burst','Adds extra damage each round.'],['jam','Signal Jam','Cancels the drone’s first charged shot.']]},
+  {name:'Medic', id:'medic', hp:75, damage:5, abilities:[['heal','Restore','Heals the frontmost surviving crew member each round.'],['focus','Suppress','Adds damage instead of healing.']]}
+];
+const encounters = [
+  {name:'Airlock', enemy:'Patrol bot', hp:82, damage:13, reward:8},
+  {name:'Service deck', enemy:'Sentry pair', hp:140, damage:15, reward:12},
+  {name:'Relay core', enemy:'Relay drone', hp:231, damage:17, reward:24}
+];
+const farming = [0,.12,.22,.40];
+const recruitNames = [['Iona','Rook','Mara'],['Cal','Sable','Quinn'],['Neri','Sol','Lena']];
+const RECRUIT_COST=12;
+const ARMOR_COST=12;
+const SHIELD_COST=6;
+function recruit(index,number=0) {
+  const choices=recruitNames[index];
+  return {name:choices[number%choices.length],hp:fighters[index].hp,armor:false};
 }
+const el = id => document.getElementById(id);
 function load() {
+  const initial={salvage:0,remainder:0,cleared:0,choices:['charge','burst','heal'],savedAt:Date.now(),
+    crew:fighters.map((_,i)=>recruit(i)), recruitment:[0,0,0], shields:0, mission:false, lastReport:''};
   try {
-    const data = JSON.parse(localStorage.getItem(KEY));
-    if (data?.version === 1) return data;
-  } catch {}
-  return fresh();
-}
-let state = load();
-let view = 'surface';
-let panel = null;
-let inspectedBuilding = null;
-let pendingBuilding = null;
-const TILE = 80;
-const COLUMNS = 20;
-const ROWS = 16;
-const LANDER = {kind:'lander', x:9, y:7};
-const camera = {x:0,y:0,scale:1};
-const viewport = document.getElementById('viewport');
-const worldLayer = document.getElementById('worldLayer');
-const cellCursor = document.getElementById('cellCursor');
-
-function ensureLayout() {
-  if (Array.isArray(state.layout)) return;
-  state.layout = [LANDER];
-  const sites = [{x:8,y:7},{x:10,y:7},{x:9,y:8}];
-  for (const [index,kind] of Object.keys(SCENARIOS).entries()) {
-    state.layout.push({kind,...sites[index]});
-  }
-  const extra = Object.keys(SCENARIOS).flatMap(kind =>
-    Array.from({length:Math.max(0,state.buildings[kind]-1)},()=>kind));
-  for (const kind of extra) {
-    for (let i=0;i<COLUMNS*ROWS;i++) {
-      const x=i%COLUMNS;
-      const y=Math.floor(i/COLUMNS);
-      if (!occupied(x,y)) {
-        state.layout.push({kind,x,y});
-        break;
+    const data=JSON.parse(localStorage.getItem(KEY));
+    if(data && Array.isArray(data.choices)) {
+      const saved={...initial,...data};
+      if (saved.mission) {
+        saved.crew=saved.crew.map(member=>member && member.hp>0 ? member : null);
+        saved.mission=false;
+        saved.lastReport='The expedition ended when you left. Surviving crew returned with their wounds.';
       }
+      return saved;
     }
-  }
+  } catch {}
+  return initial;
 }
-function occupied(x,y) {
-  return state.layout.some(site=>site.x===x && site.y===y);
+const state=load();
+const idleStart=Date.now();
+let lastIncome=Number.isFinite(state.savedAt)?state.savedAt:idleStart;
+let fight=null;
+let timer=null;
+let tab='crew';
+let report=state.lastReport||'Deploy the crew to explore the relay.';
+let screen='hub';
+let offline='';
+function accrue(now) {
+  const seconds=Math.max(0,Math.min(28800,(now-lastIncome)/1000));
+  lastIncome=now;
+  const total=state.remainder+seconds*farming[state.cleared];
+  const gained=Math.floor(total);
+  state.salvage+=gained;
+  state.remainder=total-gained;
+  return gained;
 }
-function validCell(x,y) {
-  return x>=0 && y>=0 && x<COLUMNS && y<ROWS && !occupied(x,y);
-}
-ensureLayout();
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  state.savedAt=lastIncome;
+  state.lastReport=report;
+  try { localStorage.setItem(KEY,JSON.stringify(state)); } catch {}
 }
-const housing = () => state.buildings.habitat * 8;
-const stage = () => state.population >= 16 ? 'City' : 'Settlement';
-const round = (value, places = 1) => value.toFixed(places);
-function flows() {
-  return {
-    food:state.buildings.food*0.18-state.population*0.012,
-    ore:0.12,
-    industry:state.buildings.industry*0.10,
-    materials:state.buildings.industry*0.22
-  };
+const offlineGain=accrue(idleStart);
+if(offlineGain) offline='Your crew recovered '+offlineGain+' salvage while you were away.';
+function current() { return encounters[fight?.index ?? Math.min(state.cleared,encounters.length-1)]; }
+function log(text) {
+  if(!fight) return;
+  fight.log.unshift(text);
+  fight.log.length=Math.min(fight.log.length,9);
 }
-function launchReady() { return state.population >= 12 && state.materials >= 24; }
-function freight() {
-  if (state.route === 'ore' || state.route === 'supplies') {
-    const limit = state.route === 'ore' ? 2 : 5;
-    const load = Math.min(limit,Math.max(0,state.food-4),20-state.stationFood);
-    state.food -= load;
-    state.stationFood += load;
+function finish(won, withdrawn=false) {
+  clearTimeout(timer);
+  timer=null;
+  const encounter=current();
+  if(won) {
+    const firstClear=fight.index===state.cleared;
+    if(firstClear) state.cleared++;
+    state.salvage+=firstClear?encounter.reward:5;
+    report=firstClear ? encounter.name+' cleared. Your crew now recovers salvage from this area automatically.' : encounter.name+' cleared again. You recovered 5 salvage.';
+    if(state.cleared===encounters.length) report='Relay secured. Your crew will keep recovering salvage from the wreck.';
+  } else {
+    report=withdrawn ? 'Crew withdrawn. Your best cleared area still produces salvage.' :
+      fight.chargeHit ? 'The crew was wiped out after the Relay drone fired its charged shot. Signal Jam or a shield cell can counter the beam.' :
+      'The entire crew fell. Check the combat log before outfitting your next squad.';
   }
+  const fallen=state.crew.filter(member=>member && member.hp<=0).map(member=>member.name);
+  state.crew=state.crew.map(member=>member && member.hp>0 ? member : null);
+  state.mission=false;
+  const survivors=state.crew.filter(Boolean).map(member=>member.name+' '+member.hp+' HP');
+  if(fallen.length) report+=' Lost on mission: '+fallen.join(', ')+'.';
+  if(survivors.length) report+=' Returned: '+survivors.join(' · ')+'.';
+  fight.result=won?'Cleared':withdrawn?'Withdrawn':'Defeat';
+  if(won || withdrawn) log(report);
+  save();
+  render();
+  setTab('report');
 }
-function step(seconds) {
-  const flow = flows();
-  state.food = Math.min(120, Math.max(0,state.food + flow.food*seconds));
-  state.ore += flow.ore*seconds;
-  const oreUsed = Math.min(state.ore,flow.industry*seconds);
-  state.ore -= oreUsed;
-  if (flow.industry) state.materials = Math.min(160,state.materials+flow.materials*oreUsed/flow.industry);
-  if (state.population < housing() && flow.food > 0 && state.food >= 8) {
-    state.growth += seconds;
-    if (state.growth >= 12) {
-      state.population += 1;
-      state.growth -= 12;
+function runRound() {
+  if(!timer) return;
+  const encounter=current();
+  fight.round++;
+  const [guard,scout,medic]=state.choices;
+  const alive=fight.hp.map(hp=>hp>0);
+  const frontline=alive.indexOf(true);
+  const target=state.crew[frontline];
+  let damage=fighters.reduce((total, fighter, i)=>total+(alive[i]?fighter.damage:0),0);
+  if(alive[0] && guard==='charge' && fight.round===1) damage+=9;
+  if(alive[1] && scout==='burst') damage+=5;
+  if(alive[2] && medic==='focus') damage+=5;
+  fight.enemy=Math.max(0,fight.enemy-damage);
+  if(fight.enemy===0) { finish(true);return; }
+  if(alive[2] && medic==='heal') fight.hp[frontline]=Math.min(fight.max[frontline],fight.hp[frontline]+11);
+  let incoming=encounter.damage-(target.armor?4:0);
+  if(fight.index===2 && fight.round===3) log('The Relay drone is charging a beam.');
+  if(fight.index===2 && fight.round===4) {
+    if(alive[1] && scout==='jam') log('Signal Jam interrupted the beam.');
+    else {
+      const shielded=state.shields>0;
+      const braced=frontline===0 && guard==='shield';
+      if(shielded) state.shields--;
+      const beam=shielded?0:braced?18:83;
+      incoming+=beam;
+      fight.chargeHit=beam===83;
+      log(shielded?'A shield cell absorbed the beam.':braced?'Vanguard braced against the beam.':'The beam struck '+target.name+' for 83 damage.');
     }
   }
-  if (state.station) {
-    const staffedSeconds = Math.min(seconds,state.stationFood/STATION_CREW_SUPPLIES_PER_SECOND);
-    state.stationFood -= staffedSeconds*STATION_CREW_SUPPLIES_PER_SECOND;
-    const oreRate = state.route === 'ore' ? 0.48 : state.route === 'supplies' ? 0.24 : 0;
-    state.ore += oreRate*staffedSeconds;
-    state.cargoTimer += seconds;
-    if (state.cargoTimer >= CARGO_TIME) {
-      state.cargoTimer -= CARGO_TIME;
-      freight();
-    }
+  fight.hp[frontline]=Math.max(0,fight.hp[frontline]-incoming);
+  target.hp=fight.hp[frontline];
+  if(target.hp===0) {
+    log(target.name+' fell. '+(fight.hp.some(hp=>hp>0)?'The surviving crew keeps fighting.':'The crew was wiped out.'));
+    if(!fight.hp.some(hp=>hp>0)) { finish(false);return; }
+  } else if(fight.index!==2 || (fight.round!==3 && fight.round!==4)) {
+    log('Round '+fight.round+' · Crew deals '+damage+' damage.');
   }
-  state.ore = Math.min(180,state.ore);
-}
-function update(now = Date.now()) {
-  let seconds = Math.max(0,Math.min(MAX_AWAY,(now-state.last)/1000));
-  state.last = now;
-  while (seconds > 0) {
-    const slice = Math.min(seconds,1);
-    step(slice);
-    seconds -= slice;
-  }
-}
-function cost(kind) { return SCENARIOS[kind].base + 4*(state.buildings[kind]-1); }
-function chooseBuilding(kind) {
-  update();
-  if (!Object.hasOwn(SCENARIOS,kind) || state.materials < cost(kind)) return;
-  view = 'surface';
-  panel = null;
-  pendingBuilding = kind;
-  render();
-  viewport.focus({preventScroll:true});
-}
-function cancelPlacement() {
-  pendingBuilding = null;
-  cellCursor.hidden = true;
-  render();
-}
-function placeBuilding(x,y) {
-  update();
-  const kind = pendingBuilding;
-  if (!kind || !validCell(x,y)) return;
-  if (state.materials < cost(kind)) {
-    message('More construction materials are needed.');
-    return;
-  }
-  state.materials -= cost(kind);
-  state.buildings[kind] += 1;
-  state.layout.push({kind,x,y});
-  message(SCENARIOS[kind].name+' constructed.');
-  cancelPlacement();
   save();
+  render();
+  timer=setTimeout(runRound,1350);
 }
-function launch() {
-  update();
-  if (state.station || !launchReady()) return;
-  state.materials -= 24;
-  state.station = true;
-  state.stationFood = 3;
-  message('Orbital Station launched with initial provisions.');
+function deploy() {
+  if(timer || !state.crew.every(Boolean)) return;
+  screen='zone';
+  state.mission=true;
+  const index=Math.min(state.cleared,encounters.length-1);
+  const hp=state.crew.map(member=>member.hp);
+  fight={index,round:0,hp:[...hp],names:state.crew.map(member=>member.name),max:fighters.map(fighter=>fighter.hp),enemy:encounters[index].hp,chargeHit:false,result:null,log:[]};
+  report='The crew is inside '+encounters[index].name.toLowerCase()+'.';
+  timer=setTimeout(runRound,900);
   save();
   render();
 }
-function setRoute(value) {
-  if (!['supplies','ore','suspended'].includes(value)) return;
-  update();
-  state.route = value;
+function setTab(value) {
+  tab=value;
+  el('crew').hidden=tab!=='crew';
+  el('report').hidden=tab!=='report';
+  el('crewTab').setAttribute('aria-selected',String(tab==='crew'));
+  el('reportTab').setAttribute('aria-selected',String(tab==='report'));
+  render();
+}
+function markup(node,html) {
+  if(node.dataset.markup===html) return;
+  const focus=[...node.querySelectorAll('button')].indexOf(document.activeElement);
+  node.innerHTML=html;
+  node.dataset.markup=html;
+  if(focus>=0) node.querySelectorAll('button')[focus]?.focus({preventScroll:true});
+}
+function unit(name,kind,hp,max,status,extra='') {
+  return '<div class="unit '+kind+' '+(hp<=0?'down ':'')+extra+'"><span class="figure" aria-hidden="true"></span><strong>'+name+'</strong><progress class="hp" value="'+hp+'" max="'+max+'" aria-label="'+name+' health"></progress><small>'+hp+' / '+max+' HP</small><small>'+status+'</small></div>';
+}
+function recruitCost() {
+  // A grounded crew can recover through the ship's salvage contract.
+  return state.cleared===0 && state.salvage<RECRUIT_COST ? 0 : RECRUIT_COST;
+}
+function buy(item) {
+  if (screen!=='hub' || timer) return;
+  if (item==='armor' && state.crew[0] && !state.crew[0].armor && state.salvage>=ARMOR_COST) {
+    state.salvage-=ARMOR_COST;
+    state.crew[0].armor=true;
+  } else if (item==='shield' && state.salvage>=SHIELD_COST) {
+    state.salvage-=SHIELD_COST;
+    state.shields++;
+  } else if (item==='recruit') {
+    const vacant=state.crew.indexOf(null);
+    const price=recruitCost();
+    if (vacant<0 || state.salvage<price) return;
+    state.salvage-=price;
+    state.recruitment[vacant]++;
+    state.crew[vacant]=recruit(vacant,state.recruitment[vacant]);
+    state.choices[vacant]=fighters[vacant].abilities[0][0];
+  } else return;
   save();
   render();
 }
-function selectPlace(value) {
-  view = value;
-  pendingBuilding = null;
-  cellCursor.hidden = true;
-  openPanel(null);
+function shopRow(name,description,item,label,disabled) {
+  return '<div class="hub-row"><div><strong>'+name+'</strong><small>'+description+'</small></div><button data-buy="'+item+'" '+(disabled?'disabled':'')+'>'+label+'</button></div>';
 }
-function openPanel(value, building = null) {
-  panel = value;
-  if (value) { pendingBuilding = null; cellCursor.hidden = true; }
-  inspectedBuilding = building;
-  render();
-}
-function inspectStation() { openPanel('station'); }
-function renderColonyMap() {
-  const plots = state.layout.map(({kind,x,y}) => {
-    const label = SCENARIOS[kind]?.name ?? 'Lander';
-    return `<button class="surface-building" style="left:${x*TILE+1}px;top:${y*TILE+1}px" onclick="openPanel('production', '${kind}')" aria-pressed="${panel==='production' && inspectedBuilding===kind}"><span class="sprite ${kind}" aria-hidden="true"></span><span class="plot-label">${label}</span></button>`;
-  });
-  show('plots',plots.join(''));
-}
-function message(value) { document.getElementById('notice').textContent = value; }
-function show(id,html) {
-  const element = document.getElementById(id);
-  if (element.previous === html) return;
-  const focus = [...element.querySelectorAll('button,select')].indexOf(document.activeElement);
-  // Keep the native route picker intact while the player is using it.
-  if (document.activeElement?.tagName === 'SELECT' && element.contains(document.activeElement)) return;
-  element.innerHTML = html;
-  element.previous = html;
-  if (focus >= 0) element.querySelectorAll('button,select')[focus]?.focus({preventScroll:true});
-}
-function stat(name,value,detail) {
-  return `<div class="stat">${name}<strong>${value}</strong><small>${detail}</small></div>`;
+function renderHub() {
+  const vacant=state.crew.indexOf(null);
+  const armor=state.crew[0]?.armor;
+  const recruitPrice=recruitCost();
+  markup(el('shop'),
+    shopRow(vacant<0?'Recruitment':'Recruit '+fighters[vacant].name,
+      vacant<0?'All three crew slots are filled.':'A fresh recruit fills the vacant role.','recruit',
+      vacant<0?'Roster full':recruitPrice?'Recruit · '+recruitPrice+' salvage':'Emergency recruit',vacant<0||state.salvage<recruitPrice)+
+    shopRow('Vanguard armor','Cuts incoming damage by 4 each round.','armor',
+      armor?'Equipped':'Buy · '+ARMOR_COST+' salvage',!state.crew[0]||armor||state.salvage<ARMOR_COST)+
+    shopRow('Shield cell · '+state.shields,'One cell automatically absorbs a charged beam.','shield',
+      'Buy · '+SHIELD_COST+' salvage',state.salvage<SHIELD_COST));
+  el('launchZone').disabled=vacant>=0;
+  el('launchZone').textContent='Deploy to '+encounters[Math.min(state.cleared,encounters.length-1)].name;
+  el('launchNote').textContent=vacant>=0?'Recruit a replacement before deploying.':state.crew.some((member,i)=>member.hp<fighters[i].hp)?'Wounded crew deploy with their current health.':'Crew ready.';
 }
 function render() {
-  const flow = flows();
-  show('stats',stat('Population',state.population,`${housing()} housing`) +
-    stat('City supplies',round(state.food),`${flow.food >= 0 ? '+' : ''}${round(flow.food,2)}/s`) +
-    stat('Materials',round(state.materials),'Construction & launches') +
-    stat('Ore',round(state.ore),'Fabricator input'));
-  const onSurface = view === 'surface';
-  document.getElementById('surface').hidden = !onSurface;
-  document.getElementById('system').hidden = onSurface;
-  document.getElementById('sheet').hidden = !panel;
-  document.getElementById('surfaceButton').setAttribute('aria-pressed',String(onSurface));
-  document.getElementById('systemButton').setAttribute('aria-pressed',String(!onSurface));
-  document.getElementById('productionButton').setAttribute('aria-pressed',String(panel==='production'));
-  document.getElementById('freightButton').setAttribute('aria-pressed',String(panel==='freight'));
-  const growth = state.population>=housing() ? 'Housing full' : flow.food<=0 ? 'Growth stalled · increase supplies' : state.food<8 ? 'Growth paused · restore supplies' : 'Population growing';
-  show('settlementStatus', `${stage()} · ${growth}`);
-  if (onSurface) renderColonyMap();
-  document.getElementById('placement').hidden = !pendingBuilding;
-  viewport.classList.toggle('placing', Boolean(pendingBuilding));
-  if (pendingBuilding) show('placementText', `Choose an open site for ${SCENARIOS[pendingBuilding].name.toLowerCase()}.`);
-  if (!onSurface) show('places', `<button class="destination" onclick="selectPlace('surface')"><span class="world" aria-hidden="true"></span><strong>Vesper Landing</strong><small>${stage()} · ${state.population} residents</small></button>
-    <button class="destination" onclick="inspectStation()" aria-pressed="${panel==='station'}"><span class="station" aria-hidden="true"></span><strong>Orbital Station</strong><small>${state.station ? 'Mining outpost' : 'Launch site'}</small></button>`);
-  if (!panel) return;
-  const title = panel==='production' ? 'Production' : panel==='freight' ? 'Orbital freight' : 'Orbital Station';
-  show('panelTitle',title);
-  document.getElementById('route').hidden = panel !== 'freight' || !state.station;
-  if (panel === 'production') {
-    const order = Object.keys(SCENARIOS);
-    if (order.includes(inspectedBuilding)) {
-      order.splice(order.indexOf(inspectedBuilding),1);
-      order.unshift(inspectedBuilding);
-    }
-    show('operations',`<p>${growth}</p>`+order.map(kind=>{
-      const item = SCENARIOS[kind];
-      return `<div class="row"><div><strong>${item.name} · ${state.buildings[kind]}</strong><small>${item.description}</small></div><button onclick="chooseBuilding('${kind}')" ${state.materials<cost(kind)?'disabled':''}>Place · ${cost(kind)} materials</button></div>`;
-    }).join(''));
-    return;
-  }
-  if (panel === 'station' && !state.station) {
-    show('operations',`<p>Launch a mining station that trades ore for supplies from Vesper Landing.</p><p>Requires 12 residents and 24 materials.</p><button onclick="launch()" ${launchReady()?'':'disabled'}>Launch station</button>`);
-    return;
-  }
-  if (!state.station) {
-    show('operations','<p>Launch the Orbital Station from the system map to open freight.</p>');
-    return;
-  }
-  show('operations',`<p class="${state.stationFood<=0?'warning':''}">${state.stationFood>0?'Crew supplied':'Crew out of supplies · mining stopped'} · ${round(state.stationFood)} / 20 supplies</p><p>Supplies first sends up to 5 supplies every 20s and brings home 0.24 ore/s. Ore first sends up to 2 supplies and brings home 0.48 ore/s while the crew is supplied.</p>`);
-  if (panel === 'freight') show('route',`<label for="priority">Route priority</label>
-    <select id="priority" onchange="setRoute(this.value)">
-    <option value="supplies" ${state.route==='supplies'?'selected':''}>Supplies first</option>
-    <option value="ore" ${state.route==='ore'?'selected':''}>Ore first</option>
-    <option value="suspended" ${state.route==='suspended'?'selected':''}>Suspend route</option>
-    </select><p>${state.route === 'suspended' ? 'Freight suspended' : `Next supply shipment in ${Math.ceil(CARGO_TIME-state.cargoTimer)}s`}</p>`);
-
+  const encounter=current();
+  const active=Boolean(timer);
+  el('hub').hidden=screen!=='hub';
+  el('zone').hidden=screen!=='zone';
+  if(screen==='hub') renderHub();
+  el('salvage').textContent=state.salvage;
+  el('stage').textContent=state.cleared+' / 3 cleared';
+  el('encounter').textContent=encounter.name;
+  el('status').textContent=active?'Round '+fight.round:fight?.result??'Ready for deployment';
+  el('callout').textContent=fight?.log[0]??'The crew will advance when you deploy.';
+  el('deploy').hidden=!active;
+  el('deploy').disabled=active;
+  el('deploy').textContent=active?'Crew deployed':fight?.result==='Defeat'?'Retry encounter':state.cleared===3?'Replay relay core':'Deploy crew';
+  el('abort').hidden=!active;
+  el('returnHub').hidden=active;
+  markup(el('formation'),fighters.map((f,i)=>{
+    const max=f.hp;
+    const ability=f.abilities.find(item=>item[0]===state.choices[i]);
+    const hp=fight?.hp[i]??state.crew[i]?.hp??0;
+    const name=fight?.names[i]??state.crew[i]?.name??f.name;
+    return unit(name,f.id,hp,max,hp>0?f.name+' · '+ability[1]:'Lost',active&&fight.round>0&&hp>0?'hit':'');
+  }).join('')+unit(encounter.enemy,'enemy',fight?.enemy??encounter.hp,encounter.hp,'Hostile',active&&fight.index===2&&fight.round===3?'charging':''));
+  markup(el('roster'),fighters.map((f,i)=>{
+    const selected=f.abilities.find(item=>item[0]===state.choices[i]);
+    const member=state.crew[i];
+    if(!member) return '<div class="person"><h3>'+f.name+'</h3><p class="warning">Vacant · recruit at the ship</p></div>';
+    return '<div class="person"><h3>'+member.name+' · '+f.name+'</h3><p class="roster-status">'+member.hp+' / '+f.hp+' HP'+(member.armor?' · Armor':'')+'</p><p>'+selected[2]+'</p><div class="abilities">'+f.abilities.map(([key,name])=>'<button type="button" data-crew="'+i+'" data-ability="'+key+'" aria-pressed="'+(selected[0]===key)+'" '+(active||screen!=='hub'?'disabled':'')+'>'+name+'</button>').join('')+'</div></div>';
+  }).join(''));
+  el('summary').textContent=report;
+  el('offline').textContent=[offline,state.cleared?'Salvage recovery active · '+farming[state.cleared].toFixed(2)+'/s':'Clear the Airlock to start idle salvage.'].filter(Boolean).join(' ');
+  markup(el('log'),(fight?.log??[]).map(entry=>'<li>'+entry+'</li>').join(''));
 }
-function drawTerrain() {
-  const canvas = document.getElementById('terrain');
-  canvas.width = COLUMNS*TILE;
-  canvas.height = ROWS*TILE;
-  const ctx = canvas.getContext('2d');
-  let seed = 38471;
-  const random = () => {
-    seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  const ground = ctx.createLinearGradient(0,0,canvas.width,canvas.height);
-  ground.addColorStop(0,'#a57658');
-  ground.addColorStop(.5,'#795344');
-  ground.addColorStop(1,'#513635');
-  ctx.fillStyle = ground;
-  ctx.fillRect(0,0,canvas.width,canvas.height);
-  for (let i=0;i<70;i++) {
-    const x=random()*canvas.width, y=random()*canvas.height;
-    const radius=40+random()*170;
-    const patch=ctx.createRadialGradient(x,y,0,x,y,radius);
-    patch.addColorStop(0,i%2?'#d4975948':'#392a3356');
-    patch.addColorStop(1,'#0000');
-    ctx.fillStyle=patch;
-    ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
-  }
-  for (let i=0;i<2500;i++) {
-    const x=random()*canvas.width, y=random()*canvas.height;
-    const size=1+random()*5;
-    ctx.fillStyle=i%2?'#ecc68f42':'#26181d55';
-    ctx.fillRect(x,y,size*2,size);
-  }
-  ctx.strokeStyle='#bd967263';
-  ctx.lineWidth=64;
-  ctx.beginPath();
-  ctx.moveTo(480,950);
-  ctx.bezierCurveTo(590,850,730,780,760,600);
-  ctx.bezierCurveTo(790,438,1050,490,1180,338);
-  ctx.stroke();
-}
-function paintCamera() {
-  worldLayer.style.transform = `translate(${camera.x}px,${camera.y}px) scale(${camera.scale})`;
-}
-function centerMap() {
-  camera.scale = viewport.clientWidth < 500 ? .85 : 1;
-  camera.x = viewport.clientWidth/2-(LANDER.x+.5)*TILE*camera.scale;
-  camera.y = viewport.clientHeight/2-(LANDER.y+.5)*TILE*camera.scale;
-  paintCamera();
-}
-function zoomMap(factor, x=viewport.clientWidth/2, y=viewport.clientHeight/2) {
-  const next = Math.max(.45,Math.min(2,camera.scale*factor));
-  camera.x = x-(x-camera.x)*next/camera.scale;
-  camera.y = y-(y-camera.y)*next/camera.scale;
-  camera.scale = next;
-  paintCamera();
-}
-function cellAt(event) {
-  const box = viewport.getBoundingClientRect();
-  return {x:Math.floor((event.clientX-box.left-camera.x)/camera.scale/TILE),
-    y:Math.floor((event.clientY-box.top-camera.y)/camera.scale/TILE)};
-}
-function pointAtCell(x,y) {
-  cellCursor.hidden = false;
-  cellCursor.style.left = x*TILE+'px';
-  cellCursor.style.top = y*TILE+'px';
-  cellCursor.classList.toggle('blocked',!validCell(x,y));
-}
-let drag = null;
-let suppressMapClick = false;
-viewport.addEventListener('pointerdown', event => {
-  if (!event.isPrimary || event.button !== 0) return;
-  suppressMapClick = false;
-  drag = {id:event.pointerId,x:event.clientX,y:event.clientY,originX:camera.x,originY:camera.y};
+el('launchZone').onclick=deploy;
+el('returnHub').onclick=()=>{ if(!timer){screen='hub';fight=null;setTab('crew');} };
+el('shop').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-buy]');
+  if(button) buy(button.dataset.buy);
 });
-viewport.addEventListener('pointermove', event => {
-  if (drag?.id === event.pointerId) {
-    const dx=event.clientX-drag.x, dy=event.clientY-drag.y;
-    if (suppressMapClick || Math.hypot(dx,dy)>6) {
-      if (!suppressMapClick) viewport.setPointerCapture(event.pointerId);
-      suppressMapClick = true;
-      viewport.classList.add('dragging');
-      camera.x=drag.originX+dx;
-      camera.y=drag.originY+dy;
-      paintCamera();
-    }
-  }
-  if (pendingBuilding) {
-    const {x,y}=cellAt(event);
-    pointAtCell(x,y);
-  }
+el('abort').onclick=()=>finish(false,true);
+el('crewTab').onclick=()=>setTab('crew');
+el('reportTab').onclick=()=>setTab('report');
+el('roster').addEventListener('click',event=>{
+  const button=event.target.closest('button[data-crew]');
+  if(!button||timer||screen!=='hub') return;
+  state.choices[Number(button.dataset.crew)]=button.dataset.ability;
+  save();render();
 });
-function endDrag() { drag=null; viewport.classList.remove('dragging'); }
-viewport.addEventListener('pointerup',endDrag);
-viewport.addEventListener('pointercancel',endDrag);
-viewport.addEventListener('click', event => {
-  if (suppressMapClick || pendingBuilding) {
-    event.stopPropagation();
-    if (!suppressMapClick) {
-      const {x,y}=cellAt(event);
-      placeBuilding(x,y);
-    }
-    suppressMapClick=false;
-  }
-},true);
-viewport.addEventListener('wheel', event => {
-  event.preventDefault();
-  const box=viewport.getBoundingClientRect();
-  zoomMap(Math.exp(-event.deltaY*.0015),event.clientX-box.left,event.clientY-box.top);
-},{passive:false});
-viewport.addEventListener('keydown',event => {
-  if (event.target !== viewport) return;
-  const moves = {ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
-  if (event.key==='Escape') { cancelPlacement(); return; }
-  const move=moves[event.key];
-  if (!move && event.key!=='Enter') return;
-  event.preventDefault();
-  if (pendingBuilding && event.key==='Enter') {
-    const box=viewport.getBoundingClientRect();
-    const {x,y}=cellAt({clientX:box.left+box.width/2,clientY:box.top+box.height/2});
-    placeBuilding(x,y);
-  } else if (move) {
-    camera.x-=move[0]*TILE*camera.scale;
-    camera.y-=move[1]*TILE*camera.scale;
-    paintCamera();
-    if (pendingBuilding) {
-      const box=viewport.getBoundingClientRect();
-      const {x,y}=cellAt({clientX:box.left+box.width/2,clientY:box.top+box.height/2});
-      pointAtCell(x,y);
-    }
-  }
-});
-drawTerrain();
-centerMap();
-const away = (Date.now()-state.last)/1000;
-const before = {...state};
-update();
-if (away >= 10) message(`While away: ${state.population-before.population} new residents, ${round(state.materials-before.materials)} materials and ${round(state.ore-before.ore)} ore net change.`);
+setInterval(()=>{accrue(Date.now());save();render();},1000);
+addEventListener('pagehide',()=>{accrue(Date.now());save();});
 render();
-save();
-setInterval(()=>{update();render();},350);
-setInterval(save,3000);
-addEventListener('pagehide',()=>{update();save();});
-</script>
-</body>
-</html>
+</script></body></html>
